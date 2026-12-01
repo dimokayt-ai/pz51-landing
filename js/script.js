@@ -289,4 +289,54 @@ if (!reduceMotion) {
       card.style.setProperty("--cy", "0");
     });
   });
+
+  /* 3D-появление символа при вводе: символ кувыркается и улетает вверх */
+  [
+    { input: nameInput, mode: "end" },    // у однострочных — прямо у курсора ввода
+    { input: phoneInput, mode: "end" },
+    { input: queryInput, mode: "corner" } // у textarea — из верхнего угла поля
+  ].forEach(function (t) {
+    var input = t.input;
+    var field = input.closest(".field");
+    if (!field) return;
+    var lastLen = input.value.length;
+
+    // невидимое зеркало: замеряем ширину набранного текста
+    var mirror = document.createElement("span");
+    mirror.style.cssText = "position:absolute;visibility:hidden;white-space:pre;left:-9999px;pointer-events:none;";
+    document.body.appendChild(mirror);
+
+    input.addEventListener("input", function () {
+      var v = input.value;
+      if (v.length <= lastLen) { lastLen = v.length; return; } // удаление — без эффекта
+      var ch = v.slice(-1);
+      lastLen = v.length;
+      if (!ch.trim()) return; // пробелы не анимируем
+
+      var cs = getComputedStyle(input);
+      mirror.style.fontFamily = cs.fontFamily;
+      mirror.style.fontSize = cs.fontSize;
+      mirror.style.fontWeight = cs.fontWeight;
+      mirror.style.letterSpacing = cs.letterSpacing;
+
+      var x, y;
+      if (t.mode === "corner") {
+        x = input.offsetLeft + input.offsetWidth - 26;
+        y = input.offsetTop + 10;
+      } else {
+        mirror.textContent = v.slice(0, -1);
+        x = input.offsetLeft + parseFloat(cs.paddingLeft) + mirror.getBoundingClientRect().width;
+        y = input.offsetTop + input.offsetHeight / 2;
+      }
+
+      var s = document.createElement("span");
+      s.className = "char3d";
+      s.textContent = ch;
+      s.style.left = Math.round(x + (Math.random() * 4 - 2)) + "px";
+      s.style.top = Math.round(y) + "px";
+      field.appendChild(s);
+      s.addEventListener("animationend", function () { s.remove(); });
+      setTimeout(function () { s.remove(); }, 900); // страховка
+    });
+  });
 }

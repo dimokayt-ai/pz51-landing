@@ -1,18 +1,20 @@
 /* ============================================================
-   PZ51 — 3D-фон: перспективная сетка, следящая за мышкой
+   PZ51 — 3D-фон: северная ночь, дорога из Китая
    three.js (js/vendor/three.min.js)
    ------------------------------------------------------------
-   · сетка уходит в перспективу и медленно «едет» под камерой
-   · слабый параллакс за курсором (плавный, с инерцией)
-   · красные точки и световая волна слегка «выделяют» сетку
-   · при prefers-reduced-motion / без WebGL фон остаётся тёмным
+   · перспективная сетка-дорога, медленно «едет» под камерой
+   · сумеречное небо с заревом города на горизонте
+   · силуэты зданий и красные маячки антенн
+   · снег и световая пыль в воздухе
+   · «стрики» фар, бегущие к камере по полосам
+   · слабое слежение камеры за курсором
+   · при prefers-reduced-motion / без WebGL — тёмный CSS-фон
    ============================================================ */
 (function () {
   "use strict";
 
-  // уважаем настройку «меньше анимаций»
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  if (typeof THREE === "undefined") return; // библиотека не загрузилась — остаётся CSS-фон
+  if (typeof THREE === "undefined") return;
 
   var canvas = document.createElement("canvas");
   canvas.className = "bg3d";
@@ -39,66 +41,213 @@
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 
   var scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(BG, 14, 58);
+  scene.fog = new THREE.Fog(BG, 20, 110);
 
-  var camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 120);
-  var BASE_Y = 3.4;
+  var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 260);
+  var BASE_Y = 3.2;
   camera.position.set(0, BASE_Y, 9);
-  var LOOK = new THREE.Vector3(0, 0.4, -14);
+  var LOOK = new THREE.Vector3(0, 0.8, -16);
 
-  /* ---------- сетка ---------- */
+  /* ---------- вспомогательные текстуры ---------- */
+  function canvasTexture(w, h, draw) {
+    var c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    draw(c.getContext("2d"), w, h);
+    var t = new THREE.CanvasTexture(c);
+    t.generateMipmaps = false;
+    t.minFilter = THREE.LinearFilter;
+    return t;
+  }
+
+  /* ---------- небо: сумеречный градиент ---------- */
+  var skyTex = canvasTexture(2, 512, function (ctx, w, h) {
+    var g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, "#04060b");
+    g.addColorStop(0.42, "#090d16");
+    g.addColorStop(0.6, "#110f1a");
+    g.addColorStop(0.76, "#1b1018");
+    g.addColorStop(0.9, "#291419");
+    g.addColorStop(1, "#331617");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+  var sky = new THREE.Mesh(
+    new THREE.PlaneGeometry(460, 210),
+    new THREE.MeshBasicMaterial({ map: skyTex, fog: false, depthWrite: false })
+  );
+  sky.position.set(0, 40, -102);
+  sky.renderOrder = -3;
+  scene.add(sky);
+
+  /* ---------- зарево города на горизонте ---------- */
+  var glowTex = canvasTexture(128, 128, function (ctx) {
+    var g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    g.addColorStop(0, "rgba(255, 96, 56, 0.55)");
+    g.addColorStop(0.45, "rgba(214, 52, 40, 0.22)");
+    g.addColorStop(1, "rgba(214, 52, 40, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+  var horizonGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, fog: false, depthWrite: false, transparent: true, opacity: 0.6,
+  }));
+  horizonGlow.scale.set(150, 36, 1);
+  horizonGlow.position.set(0, 7, -98);
+  horizonGlow.renderOrder = -2;
+  scene.add(horizonGlow);
+
+  /* ---------- сетка-дорога ---------- */
   var GRID_SIZE = 240;
-  var GRID_DIV = 96;              // клетка ~2.5
+  var GRID_DIV = 96;
   var CELL = GRID_SIZE / GRID_DIV;
 
   var grid = new THREE.GridHelper(GRID_SIZE, GRID_DIV, 0x54608a, 0x222b40);
   grid.material.transparent = true;
-  grid.material.opacity = 0.34;
+  grid.material.opacity = 0.32;
   scene.add(grid);
 
-  // тонкая красная сетка поверх — «чуть выделяющаяся»
   var gridAccent = new THREE.GridHelper(GRID_SIZE, GRID_DIV, 0xe8352e, 0xe8352e);
   gridAccent.material.transparent = true;
-  gridAccent.material.opacity = 0.06;
+  gridAccent.material.opacity = 0.055;
   gridAccent.material.blending = THREE.AdditiveBlending;
   gridAccent.material.depthWrite = false;
   scene.add(gridAccent);
 
-  /* ---------- световая волна, скользящая по сетке ---------- */
+  /* ---------- силуэты зданий у горизонта ---------- */
+  var CITY_N = 46;
+  var city = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial({ color: 0x0e1322 }),
+    CITY_N
+  );
+  var tops = [];
+  var dummy = new THREE.Object3D();
+  for (var i = 0; i < CITY_N; i++) {
+    var side = i % 2 === 0 ? 1 : -1;
+    var w = 2 + Math.random() * 4.5;
+    var h = 3 + Math.random() * 12;
+    var d = 2 + Math.random() * 3.5;
+    var bx = side * (9 + Math.random() * 40);
+    var bz = -(34 + Math.random() * 32);
+    dummy.position.set(bx, h / 2, bz);
+    dummy.scale.set(w, h, d);
+    dummy.updateMatrix();
+    city.setMatrixAt(i, dummy.matrix);
+    if (tops.length < 7 && Math.random() < 0.4) tops.push({ x: bx, y: h + 0.5, z: bz });
+  }
+  city.instanceMatrix.needsUpdate = true;
+  scene.add(city);
+
+  /* ---------- красные маячки на крышах ---------- */
+  var beaconMat = new THREE.SpriteMaterial({
+    map: glowTex, fog: false, transparent: true, opacity: 0.7, depthWrite: false,
+  });
+  var beacons = tops.map(function (p, i) {
+    var s = new THREE.Sprite(beaconMat.clone());
+    s.scale.set(2.4, 2.4, 1);
+    s.position.set(p.x, p.y + 1.2, p.z);
+    s.userData.phase = i * 1.7;
+    scene.add(s);
+    return s;
+  });
+
+  /* ---------- световая волна по дороге ---------- */
   var wave = new THREE.Mesh(
     new THREE.PlaneGeometry(GRID_SIZE, 1.6),
     new THREE.MeshBasicMaterial({
-      color: 0xe8352e,
-      transparent: true,
-      opacity: 0.05,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
+      color: 0xe8352e, transparent: true, opacity: 0.05,
+      blending: THREE.AdditiveBlending, depthWrite: false,
     })
   );
   wave.rotation.x = -Math.PI / 2;
   wave.position.y = 0.02;
   scene.add(wave);
 
-  /* ---------- редкие светящиеся точки на узлах сетки ---------- */
-  var DOTS = 42;
+  /* ---------- редкие красные точки на узлах ---------- */
+  var DOTS = 30;
   var dotPos = [];
-  for (var i = 0; i < DOTS; i++) {
-    var gx = (Math.floor(Math.random() * GRID_DIV) - GRID_DIV / 2) * CELL;
-    var gz = -(Math.floor(Math.random() * GRID_DIV) - GRID_DIV / 2) * CELL;
-    dotPos.push(gx, 0.05, gz);
+  for (i = 0; i < DOTS; i++) {
+    dotPos.push(
+      (Math.floor(Math.random() * GRID_DIV) - GRID_DIV / 2) * CELL,
+      0.05,
+      -(Math.floor(Math.random() * GRID_DIV) - GRID_DIV / 2) * CELL
+    );
   }
   var dotsGeo = new THREE.BufferGeometry();
   dotsGeo.setAttribute("position", new THREE.Float32BufferAttribute(dotPos, 3));
   var dotsMat = new THREE.PointsMaterial({
-    color: 0xff6b4a,
-    size: 0.32,
-    transparent: true,
-    opacity: 0.55,
-    sizeAttenuation: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
+    color: 0xff6b4a, size: 0.32, transparent: true, opacity: 0.55,
+    sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false,
   });
   scene.add(new THREE.Points(dotsGeo, dotsMat));
+
+  /* ---------- снег (мы всё-таки в Мурманской области) ---------- */
+  var SNOW_N = 260;
+  var snow = { baseX: [], z: [], speed: [], sway: [], phase: [] };
+  var snowPos = new Float32Array(SNOW_N * 3);
+  for (i = 0; i < SNOW_N; i++) {
+    snow.baseX.push((Math.random() * 2 - 1) * 44);
+    snow.z.push(-66 + Math.random() * 80);
+    snow.speed.push(0.8 + Math.random() * 1.4);
+    snow.sway.push(0.5 + Math.random() * 1.1);
+    snow.phase.push(Math.random() * Math.PI * 2);
+  }
+  var snowGeo = new THREE.BufferGeometry();
+  var snowAttr = new THREE.BufferAttribute(snowPos, 3);
+  snowAttr.setUsage(THREE.DynamicDrawUsage);
+  snowGeo.setAttribute("position", snowAttr);
+  var snowMat = new THREE.PointsMaterial({
+    color: 0xd6deee, size: 0.14, transparent: true, opacity: 0.8,
+    sizeAttenuation: true, depthWrite: false,
+  });
+  scene.add(new THREE.Points(snowGeo, snowMat));
+
+  /* ---------- световая пыль в воздухе ---------- */
+  var DUST_N = 110;
+  var dust = { baseX: [], baseY: [], z: [], phase: [] };
+  var dustPos = new Float32Array(DUST_N * 3);
+  for (i = 0; i < DUST_N; i++) {
+    dust.baseX.push((Math.random() * 2 - 1) * 40);
+    dust.baseY.push(0.5 + Math.random() * 13);
+    dust.z.push(-55 + Math.random() * 62);
+    dust.phase.push(Math.random() * Math.PI * 2);
+  }
+  var dustGeo = new THREE.BufferGeometry();
+  var dustAttr = new THREE.BufferAttribute(dustPos, 3);
+  dustAttr.setUsage(THREE.DynamicDrawUsage);
+  dustGeo.setAttribute("position", dustAttr);
+  var dustMat = new THREE.PointsMaterial({
+    color: 0x8fa3c8, size: 0.09, transparent: true, opacity: 0.35,
+    sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  scene.add(new THREE.Points(dustGeo, dustMat));
+
+  /* ---------- «стрики» фар, бегущие к камере ---------- */
+  var streakTex = canvasTexture(16, 256, function (ctx, w, h) {
+    var g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, "rgba(255, 240, 214, 0)");
+    g.addColorStop(0.75, "rgba(255, 236, 200, 0.5)");
+    g.addColorStop(1, "rgba(255, 250, 235, 0.95)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+  var LANES = [2.5, -2.5, 7.5, -7.5];
+  var streaks = [
+    { mesh: null, period: 9, offset: 0, lane: 0 },
+    { mesh: null, period: 13, offset: 5.5, lane: 0 },
+  ];
+  streaks.forEach(function (s) {
+    s.mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.3, 9),
+      new THREE.MeshBasicMaterial({
+        map: streakTex, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      })
+    );
+    s.mesh.rotation.x = -Math.PI / 2;
+    s.mesh.position.y = 0.06;
+    scene.add(s.mesh);
+  });
 
   /* ---------- мышь: слабое слежение с инерцией ---------- */
   var mouse = { x: 0, y: 0 };
@@ -117,7 +266,8 @@
   /* ---------- рендер ---------- */
   var clock = new THREE.Clock();
   var running = true;
-  var SMOOTH = 0.025; // чем меньше — тем слабее/плавнее реакция
+  var SMOOTH = 0.025;
+  var TRAVEL = 3.2; // секунды полёта стрики от горизонта до камеры
 
   function tick() {
     if (!running) return;
@@ -125,7 +275,6 @@
 
     var t = clock.getElapsedTime();
 
-    // плавное притяжение к курсору + лёгкое «дыхание» без мыши
     mouse.x += (target.x - mouse.x) * SMOOTH;
     mouse.y += (target.y - mouse.y) * SMOOTH;
     var driftX = Math.sin(t * 0.18) * 0.35;
@@ -135,18 +284,54 @@
     camera.position.y = BASE_Y - mouse.y * 0.55 + driftY;
     camera.lookAt(LOOK);
 
-    // сетка медленно едет под камерой (бесшовный цикл по клетке)
+    // дорога медленно едет под камерой
     var drift = (t * 0.55) % CELL;
     grid.position.z = drift;
     gridAccent.position.z = drift;
 
-    // волна бежит от горизонта к камере
-    var w = 1 - ((t * 0.09) % 1);           // 1 → 0
+    // волна бежит от горизонта
+    var w = 1 - ((t * 0.09) % 1);
     wave.position.z = -70 + w * 80;
-    wave.material.opacity = 0.06 * (1 - Math.abs(w - 0.5) * 0.6);
+    wave.material.opacity = 0.055 * (1 - Math.abs(w - 0.5) * 0.6);
 
-    // точки мягко пульсируют
+    // точки пульсируют
     dotsMat.opacity = 0.4 + 0.25 * Math.sin(t * 1.4);
+
+    // маячки мигают вразнобой
+    beacons.forEach(function (b) {
+      b.material.opacity = Math.sin(t * 1.3 + b.userData.phase) > 0.15 ? 0.75 : 0.08;
+    });
+
+    // снег падает и покачивается
+    for (var j = 0; j < SNOW_N; j++) {
+      var yy = ((0 - t * snow.speed[j] * 1.6 + snow.phase[j] * 37) % 24 + 24) % 24;
+      snowPos[j * 3] = snow.baseX[j] + Math.sin(t * 0.55 + snow.phase[j]) * snow.sway[j];
+      snowPos[j * 3 + 1] = yy;
+      snowPos[j * 3 + 2] = snow.z[j];
+    }
+    snowAttr.needsUpdate = true;
+
+    // пыль плывёт
+    for (j = 0; j < DUST_N; j++) {
+      dustPos[j * 3] = dust.baseX[j] + Math.cos(t * 0.22 + dust.phase[j]) * 1.6;
+      dustPos[j * 3 + 1] = dust.baseY[j] + Math.sin(t * 0.3 + dust.phase[j]) * 1.2;
+      dustPos[j * 3 + 2] = dust.z[j];
+    }
+    dustAttr.needsUpdate = true;
+
+    // стрики фар
+    streaks.forEach(function (s) {
+      var p = ((t + s.offset) % s.period) / TRAVEL;
+      if (p <= 1) {
+        if (s.lane === 0) s.lane = LANES[Math.floor(Math.random() * LANES.length)];
+        s.mesh.position.x = s.lane;
+        s.mesh.position.z = -68 + p * 82;
+        s.mesh.material.opacity = Math.sin(p * Math.PI) * 0.5;
+      } else {
+        s.mesh.material.opacity = 0;
+        s.lane = 0;
+      }
+    });
 
     renderer.render(scene, camera);
   }
@@ -165,7 +350,7 @@
       running = false;
     } else if (!running) {
       running = true;
-      clock.getDelta(); // сброс накопившегося времени
+      clock.getDelta();
       tick();
     }
   });

@@ -753,7 +753,12 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
   max-width: 560px;
 }
 
-.field { display: flex; flex-direction: column; gap: 7px; }
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  position: relative;
+}
 
 .field label {
   font-size: 14px;
@@ -815,6 +820,8 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
   flex-direction: column;
   gap: 10px;
 }
+/* атрибут hidden должен побеждать display: flex */
+.form__status[hidden] { display: none; }
 .form__status--success {
   background: rgba(53, 199, 123, 0.1);
   border: 1px solid rgba(53, 199, 123, 0.4);
@@ -883,6 +890,7 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
 
 .contact-card__vk {
   text-align: center;
+  white-space: normal; /* в узкой карточке текст кнопки переносится */
 }
 
 /* ---------- Планы ---------- */
@@ -1029,13 +1037,14 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
 }
 
 /* ---------- 3D-анимации: наклон карточек, блик, парение ---------- */
-.card, .car-card, .contact-card, .plans {
+.card, .car-card, .plans {
   transform: perspective(950px) rotateX(calc(var(--cy, 0) * -3.5deg)) rotateY(calc(var(--cx, 0) * 4.5deg)) translateZ(0);
   transform-style: preserve-3d;
   will-change: transform;
+  transition: opacity 0.6s ease, transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, background 0.2s ease;
 }
 
-.card:hover, .car-card:hover, .contact-card:hover {
+.card:hover, .car-card:hover {
   transform: perspective(950px) rotateX(calc(var(--cy, 0) * -4.5deg)) rotateY(calc(var(--cx, 0) * 5.5deg)) translateY(-5px);
   border-color: rgba(232, 53, 46, 0.4);
   box-shadow: var(--shadow);
@@ -1043,8 +1052,11 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
 
 .plans { position: relative; }
 
+/* контактная карточка sticky — без 3D-наклона (иначе слои кнопок
+   наслаиваются с артефактами и «выползают» за пределы карточки) */
+
 /* блик, следующий за курсором по поверхности карточки */
-.card::after, .car-card::after, .contact-card::after, .plans::after {
+.card::after, .car-card::after, .plans::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1055,10 +1067,18 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
   pointer-events: none;
   z-index: 2;
 }
-.card:hover::after, .car-card:hover::after, .contact-card:hover::after, .plans:hover::after { opacity: 1; }
+.card:hover::after, .car-card:hover::after, .plans:hover::after { opacity: 1; }
+
+/* внутри 3D-карточек кнопкам не даём собственный 3D-наклон */
+.car-card .btn, .plans .btn, .card .btn {
+  transform: none;
+  will-change: auto;
+}
+.car-card .btn:hover, .plans .btn:hover, .card .btn:hover { transform: translateY(-2px); }
+.car-card .btn:active, .plans .btn:active, .card .btn:active { transform: translateY(2px); }
 
 /* содержимое приподнимается над плоскостью карточки */
-.card__icon, .plan__icon, .contact-card__icon {
+.card__icon, .plan__icon {
   transform: translateZ(16px);
   transition: transform 0.25s ease;
 }
@@ -1083,10 +1103,58 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
 .hero__photo { animation: floatBob 7s ease-in-out infinite; }
 
 @keyframes floatBadge {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-7px) rotate(-1.5deg); }
+  0%, 100% { transform: translateZ(26px) translateY(0) rotate(0deg); }
+  50% { transform: translateZ(34px) translateY(-7px) rotate(-1.5deg); }
 }
 .hero__float { animation: floatBadge 5.2s ease-in-out infinite; }
+
+/* подпись на фото приподнимается над снимком */
+.hero__photo { transform-style: preserve-3d; }
+.hero__tag { transform: translateZ(22px); }
+
+/* ---------- мягкий 3Д: цифры, поля формы, логотип ---------- */
+.step__num, .fact__num {
+  text-shadow:
+    1px 1px 0 rgba(4, 7, 14, 0.9),
+    2px 2px 0 rgba(4, 7, 14, 0.8),
+    3px 4px 12px rgba(0, 0, 0, 0.5);
+  transition: transform 0.25s ease;
+}
+.step:hover .step__num, .fact:hover .fact__num {
+  transform: translateY(-3px) scale(1.04);
+}
+
+.field input, .field textarea {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.field input:focus, .field textarea:focus {
+  transform: perspective(600px) translateZ(6px);
+}
+
+.logo__img { transition: transform 0.25s ease; }
+.logo:hover .logo__img { transform: rotate(-5deg) scale(1.08); }
+
+/* 3D-появление символа при вводе: кувырок вверх и растворение */
+.char3d {
+  position: absolute;
+  z-index: 3;
+  font-family: var(--font-body);
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--accent-2);
+  pointer-events: none;
+  text-shadow:
+    0 2px 0 rgba(90, 10, 6, 0.85),
+    0 5px 12px rgba(232, 53, 46, 0.4);
+  animation: charPop3d 0.6s ease-out forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes charPop3d {
+  0%   { opacity: 0; transform: translateY(-50%) perspective(320px) rotateX(-75deg) scale(0.5); }
+  30%  { opacity: 1; transform: translateY(-72%) perspective(320px) rotateX(0deg) scale(1.2); }
+  100% { opacity: 0; transform: translateY(-170%) perspective(320px) rotateX(16deg) scale(0.95); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -1095,6 +1163,9 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
   .btn, .hero__title, .card, .car-card, .contact-card, .plans, .hero__media { transform: none !important; }
   .hero__photo, .hero__float { animation: none !important; }
   .card::after, .car-card::after, .contact-card::after, .plans::after { display: none; }
+  .char3d { display: none; }
+  .step__num, .fact__num, .logo__img { transform: none !important; }
+  .field input:focus, .field textarea:focus { transform: none !important; }
 }
 
 /* ---------- Адаптив ---------- */
