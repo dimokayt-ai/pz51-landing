@@ -91,7 +91,7 @@
   var horizonGlow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTex, fog: false, depthWrite: false, transparent: true, opacity: 0.6,
   }));
-  horizonGlow.scale.set(150, 36, 1);
+  horizonGlow.scale.set(120, 30, 1);
   horizonGlow.position.set(0, 7, -98);
   horizonGlow.renderOrder = -2;
   scene.add(horizonGlow);
@@ -113,39 +113,67 @@
   gridAccent.material.depthWrite = false;
   scene.add(gridAccent);
 
-  /* ---------- силуэты зданий у горизонта ---------- */
-  var CITY_N = 46;
-  var city = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshBasicMaterial({ color: 0x0e1322 }),
-    CITY_N
-  );
+  /* ---------- город на горизонте: тёмные дома со светящимися окнами ---------- */
+  function cityTexture(cols, rows, litRatio) {
+    return canvasTexture(128, 256, function (ctx, w, h) {
+      ctx.fillStyle = "#0c1019";
+      ctx.fillRect(0, 0, w, h);
+      var warm = ["#ffb26b", "#ffd9a0", "#f0864f", "#c9d4ea"];
+      var cw = w / cols, rh = h / rows;
+      for (var yy = 0; yy < rows; yy++) {
+        for (var xx = 0; xx < cols; xx++) {
+          var lit = Math.random() < litRatio;
+          ctx.globalAlpha = lit ? 0.55 + Math.random() * 0.45 : 1;
+          ctx.fillStyle = lit
+            ? warm[Math.floor(Math.random() * warm.length)]
+            : "#161c2a";
+          ctx.fillRect(xx * cw + 2, yy * rh + 2, cw - 4, rh - 4);
+          ctx.globalAlpha = 1;
+        }
+      }
+    });
+  }
+
+  var CITY_N = 40;
+  var cityGeo = new THREE.BoxGeometry(1, 1, 1);
+  var cityMeshes = [
+    cityTexture(7, 16, 0.38),
+    cityTexture(5, 12, 0.24),
+    cityTexture(9, 20, 0.5),
+  ].map(function (tex) {
+    var m = new THREE.InstancedMesh(cityGeo, new THREE.MeshBasicMaterial({ map: tex }), 14);
+    scene.add(m);
+    return m;
+  });
+
   var tops = [];
   var dummy = new THREE.Object3D();
+  var counters = [0, 0, 0];
   for (var i = 0; i < CITY_N; i++) {
+    var gi = i % 3;
+    if (counters[gi] >= 14) gi = (gi + 1) % 3;
     var side = i % 2 === 0 ? 1 : -1;
-    var w = 2 + Math.random() * 4.5;
-    var h = 3 + Math.random() * 12;
-    var d = 2 + Math.random() * 3.5;
-    var bx = side * (9 + Math.random() * 40);
-    var bz = -(34 + Math.random() * 32);
+    var w = 2.5 + Math.random() * 3.5;
+    var h = 2.5 + Math.random() * 6;
+    var d = 2 + Math.random() * 2.5;
+    var bx = side * (9 + Math.random() * 32);
+    var bz = -(38 + Math.random() * 26);
     dummy.position.set(bx, h / 2, bz);
     dummy.scale.set(w, h, d);
     dummy.updateMatrix();
-    city.setMatrixAt(i, dummy.matrix);
-    if (tops.length < 7 && Math.random() < 0.4) tops.push({ x: bx, y: h + 0.5, z: bz });
+    cityMeshes[gi].setMatrixAt(counters[gi]++, dummy.matrix);
+    if (tops.length < 6 && Math.random() < 0.3) tops.push({ x: bx, y: h, z: bz });
   }
-  city.instanceMatrix.needsUpdate = true;
-  scene.add(city);
+  cityMeshes.forEach(function (m) { m.instanceMatrix.needsUpdate = true; });
 
   /* ---------- красные маячки на крышах ---------- */
   var beaconMat = new THREE.SpriteMaterial({
-    map: glowTex, fog: false, transparent: true, opacity: 0.7, depthWrite: false,
+    map: glowTex, fog: false, transparent: true, opacity: 0.6, depthWrite: false,
   });
   var beacons = tops.map(function (p, i) {
     var s = new THREE.Sprite(beaconMat.clone());
-    s.scale.set(2.4, 2.4, 1);
-    s.position.set(p.x, p.y + 1.2, p.z);
+    s.scale.set(1.7, 1.7, 1);
+    s.position.set(p.x, p.y + 0.7, p.z);
     s.userData.phase = i * 1.7;
     scene.add(s);
     return s;
@@ -299,7 +327,7 @@
 
     // маячки мигают вразнобой
     beacons.forEach(function (b) {
-      b.material.opacity = Math.sin(t * 1.3 + b.userData.phase) > 0.15 ? 0.75 : 0.08;
+      b.material.opacity = Math.sin(t * 1.3 + b.userData.phase) > 0.2 ? 0.55 : 0.05;
     });
 
     // снег падает и покачивается
