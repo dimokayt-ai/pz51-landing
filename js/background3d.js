@@ -41,7 +41,7 @@
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 
   var scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(BG, 20, 110);
+  scene.fog = new THREE.Fog(BG, 22, 135);
 
   var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 260);
   var BASE_Y = 3.2;
@@ -134,14 +134,17 @@
     });
   }
 
-  var CITY_N = 40;
+  var CITY_N = 42;
   var cityGeo = new THREE.BoxGeometry(1, 1, 1);
+  var roofMat = new THREE.MeshBasicMaterial({ color: 0x0a0e18 });
   var cityMeshes = [
     cityTexture(7, 16, 0.38),
     cityTexture(5, 12, 0.24),
     cityTexture(9, 20, 0.5),
   ].map(function (tex) {
-    var m = new THREE.InstancedMesh(cityGeo, new THREE.MeshBasicMaterial({ map: tex }), 14);
+    // стены с окнами, крыша — тёмная (индексы граней: бока, верх, низ, бока)
+    var wall = new THREE.MeshBasicMaterial({ map: tex });
+    var m = new THREE.InstancedMesh(cityGeo, [wall, wall, roofMat, roofMat, wall, wall], 14);
     scene.add(m);
     return m;
   });
@@ -153,16 +156,16 @@
     var gi = i % 3;
     if (counters[gi] >= 14) gi = (gi + 1) % 3;
     var side = i % 2 === 0 ? 1 : -1;
-    var w = 2.5 + Math.random() * 3.5;
-    var h = 2.5 + Math.random() * 6;
-    var d = 2 + Math.random() * 2.5;
-    var bx = side * (9 + Math.random() * 32);
-    var bz = -(38 + Math.random() * 26);
+    var w = 2.5 + Math.random() * 3;
+    var h = 2 + Math.random() * 4;
+    var d = 2 + Math.random() * 2;
+    var bx = side * (14 + Math.random() * 44);
+    var bz = -(80 + Math.random() * 20);
     dummy.position.set(bx, h / 2, bz);
     dummy.scale.set(w, h, d);
     dummy.updateMatrix();
     cityMeshes[gi].setMatrixAt(counters[gi]++, dummy.matrix);
-    if (tops.length < 6 && Math.random() < 0.3) tops.push({ x: bx, y: h, z: bz });
+    if (tops.length < 5 && Math.random() < 0.25) tops.push({ x: bx, y: h, z: bz });
   }
   cityMeshes.forEach(function (m) { m.instanceMatrix.needsUpdate = true; });
 
@@ -172,8 +175,8 @@
   });
   var beacons = tops.map(function (p, i) {
     var s = new THREE.Sprite(beaconMat.clone());
-    s.scale.set(1.7, 1.7, 1);
-    s.position.set(p.x, p.y + 0.7, p.z);
+    s.scale.set(1.5, 1.5, 1);
+    s.position.set(p.x, p.y + 0.6, p.z);
     s.userData.phase = i * 1.7;
     scene.add(s);
     return s;
@@ -382,4 +385,7 @@
       tick();
     }
   });
+
+  // отладочный доступ к сцене (для быстрой проверки из консоли)
+  window.__pz51bg = scene;
 })();
