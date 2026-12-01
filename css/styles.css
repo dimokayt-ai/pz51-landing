@@ -59,8 +59,10 @@ ul, ol { list-style: none; }
   display: block;
 }
 
-/* ---------- Кнопки ---------- */
+/* ---------- Кнопки (3D) ---------- */
 .btn {
+  --sole: rgba(3, 6, 14, 0.65);
+  --lift: 5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -72,35 +74,96 @@ ul, ol { list-style: none; }
   padding: 14px 28px;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  color: var(--text);
+  box-shadow:
+    0 var(--lift) 0 var(--sole),
+    0 calc(var(--lift) + 10px) 26px rgba(0, 0, 0, 0.35);
+  transform:
+    perspective(620px)
+    rotateX(calc(var(--bty, 0) * -6deg))
+    rotateY(calc(var(--btx, 0) * 8deg))
+    translateZ(0);
+  transform-style: preserve-3d;
+  transition:
+    transform 0.15s ease-out,
+    box-shadow 0.15s ease-out,
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
   white-space: nowrap;
+  will-change: transform;
+}
+
+.btn:hover {
+  transform:
+    perspective(620px)
+    rotateX(calc(var(--bty, 0) * -6deg))
+    rotateY(calc(var(--btx, 0) * 8deg))
+    translateY(-2px);
+  box-shadow:
+    0 calc(var(--lift) + 2px) 0 var(--sole),
+    0 20px 38px rgba(0, 0, 0, 0.4);
+}
+
+.btn:active {
+  transform:
+    perspective(620px)
+    rotateX(calc(var(--bty, 0) * -3deg))
+    rotateY(calc(var(--btx, 0) * 4deg))
+    translateY(2px);
+  box-shadow:
+    0 2px 0 var(--sole),
+    0 6px 14px rgba(0, 0, 0, 0.3);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 3px;
 }
 
 .btn--primary {
+  --sole: #7c110c;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #fff;
-  box-shadow: 0 12px 30px rgba(232, 53, 46, 0.35);
+  box-shadow:
+    0 var(--lift) 0 var(--sole),
+    0 12px 30px rgba(232, 53, 46, 0.35);
 }
-.btn--primary:hover { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(232, 53, 46, 0.45); }
+.btn--primary:hover {
+  box-shadow:
+    0 calc(var(--lift) + 2px) 0 var(--sole),
+    0 18px 40px rgba(232, 53, 46, 0.45);
+}
+.btn--primary:active {
+  box-shadow:
+    0 2px 0 var(--sole),
+    0 6px 16px rgba(232, 53, 46, 0.35);
+}
 
 .btn--ghost {
   background: rgba(255, 255, 255, 0.05);
   border-color: var(--border-strong);
-  color: var(--text);
 }
-.btn--ghost:hover { background: rgba(255, 255, 255, 0.1); transform: translateY(-2px); }
+.btn--ghost:hover { background: rgba(255, 255, 255, 0.1); }
 
 .btn--outline {
   background: transparent;
   border-color: var(--border-strong);
-  color: var(--text);
 }
-.btn--outline:hover { border-color: var(--accent); color: #fff; background: var(--accent-soft); }
+.btn--outline:hover {
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent-soft);
+}
 
-.btn--sm { padding: 10px 20px; font-size: 14px; }
-.btn--lg { padding: 16px 34px; font-size: 16px; }
+.btn--sm { --lift: 3px; padding: 10px 20px; font-size: 14px; }
+.btn--lg { --lift: 6px; padding: 16px 34px; font-size: 16px; }
 
-.btn[disabled] { opacity: 0.6; cursor: wait; transform: none !important; }
+.btn[disabled] {
+  opacity: 0.6;
+  cursor: wait;
+  transform: none !important;
+}
 
 /* ---------- Шапка ---------- */
 .header {
@@ -267,6 +330,21 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
   line-height: 1.14;
   letter-spacing: -0.01em;
   margin: 22px 0 20px;
+  /* 3D: заголовок слегка наклоняется за курсором (см. script.js) */
+  transform:
+    perspective(1100px)
+    rotateX(calc(var(--my, 0) * -3.5deg))
+    rotateY(calc(var(--mx, 0) * 5deg));
+  transform-style: preserve-3d;
+  will-change: transform;
+  /* выдавливание: ступени тёмной «глубины» + мягкая тень */
+  text-shadow:
+    1px 1px 0 rgba(4, 7, 14, 0.95),
+    2px 2px 0 rgba(4, 7, 14, 0.9),
+    3px 3px 0 rgba(4, 7, 14, 0.85),
+    4px 4px 0 rgba(4, 7, 14, 0.75),
+    5px 5px 0 rgba(4, 7, 14, 0.6),
+    6px 10px 22px rgba(0, 0, 0, 0.55);
 }
 
 .text-accent {
@@ -274,6 +352,14 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  /* у акцента — красное выдавливание, чтобы объём читался */
+  text-shadow:
+    1px 1px 0 rgba(150, 18, 12, 0.95),
+    2px 2px 0 rgba(140, 16, 10, 0.9),
+    3px 3px 0 rgba(125, 14, 9, 0.85),
+    4px 4px 0 rgba(110, 12, 8, 0.75),
+    5px 5px 0 rgba(95, 10, 7, 0.6),
+    6px 10px 22px rgba(232, 53, 46, 0.25);
 }
 
 .hero__subtitle {
@@ -397,6 +483,9 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
   font-weight: 600;
   line-height: 1.2;
   margin-bottom: 14px;
+  text-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.35),
+    0 12px 28px rgba(0, 0, 0, 0.45);
 }
 
 .section-head__sub { color: var(--text-muted); font-size: 16.5px; }
@@ -413,10 +502,10 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 28px 24px;
+  position: relative;
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 .card:hover {
-  transform: translateY(-6px);
   border-color: rgba(232, 53, 46, 0.4);
   box-shadow: var(--shadow);
 }
@@ -547,18 +636,17 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  position: relative;
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
-.car-card:hover {
-  transform: translateY(-6px);
-  border-color: rgba(232, 53, 46, 0.45);
-  box-shadow: var(--shadow);
-}
 
-.car-card__media { position: relative; }
+.car-card__media {
+  position: relative;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  overflow: hidden;
+}
 .car-card__media img {
   width: 100%;
   aspect-ratio: 4 / 3;
@@ -929,20 +1017,84 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
 }
 
 /* ---------- Анимации появления ---------- */
+/* ---------- Анимации появления (с 3D-входом) ---------- */
 .reveal {
   opacity: 0;
-  transform: translateY(26px);
+  transform: perspective(900px) rotateX(calc(var(--rv, 1) * 9deg)) translateY(calc(var(--rv, 1) * 28px));
   transition: opacity 0.6s ease, transform 0.6s ease;
 }
 .reveal.is-visible {
   opacity: 1;
-  transform: none;
+  --rv: 0;
 }
+
+/* ---------- 3D-анимации: наклон карточек, блик, парение ---------- */
+.card, .car-card, .contact-card, .plans {
+  transform: perspective(950px) rotateX(calc(var(--cy, 0) * -3.5deg)) rotateY(calc(var(--cx, 0) * 4.5deg)) translateZ(0);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.card:hover, .car-card:hover, .contact-card:hover {
+  transform: perspective(950px) rotateX(calc(var(--cy, 0) * -4.5deg)) rotateY(calc(var(--cx, 0) * 5.5deg)) translateY(-5px);
+  border-color: rgba(232, 53, 46, 0.4);
+  box-shadow: var(--shadow);
+}
+
+.plans { position: relative; }
+
+/* блик, следующий за курсором по поверхности карточки */
+.card::after, .car-card::after, .contact-card::after, .plans::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(380px circle at var(--gx, 50%) var(--gy, 35%), rgba(255, 255, 255, 0.09), transparent 62%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  z-index: 2;
+}
+.card:hover::after, .car-card:hover::after, .contact-card:hover::after, .plans:hover::after { opacity: 1; }
+
+/* содержимое приподнимается над плоскостью карточки */
+.card__icon, .plan__icon, .contact-card__icon {
+  transform: translateZ(16px);
+  transition: transform 0.25s ease;
+}
+.card:hover .card__icon { transform: translateZ(30px) scale(1.06); }
+
+.car-card__media {
+  transform: translateZ(22px);
+  transition: transform 0.25s ease;
+}
+.car-card:hover .car-card__media { transform: translateZ(34px); }
+
+/* hero: фото парит, а вся медиа-зона чуть поворачивается за курсором */
+.hero__media {
+  transform: perspective(1100px) rotateY(calc(var(--mx, 0) * 2.8deg)) rotateX(calc(var(--my, 0) * -2deg));
+  transform-style: preserve-3d;
+}
+
+@keyframes floatBob {
+  0%, 100% { transform: rotate(1.2deg) translateY(0); }
+  50% { transform: rotate(1.2deg) translateY(-9px); }
+}
+.hero__photo { animation: floatBob 7s ease-in-out infinite; }
+
+@keyframes floatBadge {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-7px) rotate(-1.5deg); }
+}
+.hero__float { animation: floatBadge 5.2s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .chip__dot { animation: none; }
+  .btn, .hero__title, .card, .car-card, .contact-card, .plans, .hero__media { transform: none !important; }
+  .hero__photo, .hero__float { animation: none !important; }
+  .card::after, .car-card::after, .contact-card::after, .plans::after { display: none; }
 }
 
 /* ---------- Адаптив ---------- */

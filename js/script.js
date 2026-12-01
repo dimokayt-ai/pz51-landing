@@ -231,3 +231,62 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
+/* ---------- 3D-эффекты: курсор для заголовка и наклон кнопок ---------- */
+var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+if (!reduceMotion) {
+  // глобальные --mx/--my: заголовок слегка наклоняется за мышью
+  var rootStyle = document.documentElement.style;
+  var mx = 0, my = 0, tmx = 0, tmy = 0, tiltRaf = null;
+
+  function tiltStep() {
+    mx += (tmx - mx) * 0.07;
+    my += (tmy - my) * 0.07;
+    rootStyle.setProperty("--mx", mx.toFixed(3));
+    rootStyle.setProperty("--my", my.toFixed(3));
+    if (Math.abs(tmx - mx) > 0.002 || Math.abs(tmy - my) > 0.002) {
+      tiltRaf = requestAnimationFrame(tiltStep);
+    } else {
+      tiltRaf = null;
+    }
+  }
+
+  window.addEventListener("pointermove", function (e) {
+    tmx = (e.clientX / window.innerWidth) * 2 - 1;
+    tmy = (e.clientY / window.innerHeight) * 2 - 1;
+    if (!tiltRaf) tiltRaf = requestAnimationFrame(tiltStep);
+  }, { passive: true });
+
+  // кнопки: каждая слегка наклоняется под курсором, «нажимается» при клике
+  document.querySelectorAll(".btn").forEach(function (btn) {
+    btn.addEventListener("pointermove", function (e) {
+      var r = btn.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      btn.style.setProperty("--btx", ((e.clientX - r.left) / r.width * 2 - 1).toFixed(3));
+      btn.style.setProperty("--bty", ((e.clientY - r.top) / r.height * 2 - 1).toFixed(3));
+    });
+    btn.addEventListener("pointerleave", function () {
+      btn.style.setProperty("--btx", "0");
+      btn.style.setProperty("--bty", "0");
+    });
+  });
+
+  // карточки: 3D-наклон за курсором + блик (--gx/--gy) в точке курсора
+  document.querySelectorAll(".card, .car-card, .contact-card, .plans").forEach(function (card) {
+    card.addEventListener("pointermove", function (e) {
+      var r = card.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var x = (e.clientX - r.left) / r.width;
+      var y = (e.clientY - r.top) / r.height;
+      card.style.setProperty("--cx", (x * 2 - 1).toFixed(3));
+      card.style.setProperty("--cy", (y * 2 - 1).toFixed(3));
+      card.style.setProperty("--gx", (x * 100).toFixed(1) + "%");
+      card.style.setProperty("--gy", (y * 100).toFixed(1) + "%");
+    });
+    card.addEventListener("pointerleave", function () {
+      card.style.setProperty("--cx", "0");
+      card.style.setProperty("--cy", "0");
+    });
+  });
+}
