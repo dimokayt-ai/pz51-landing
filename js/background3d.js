@@ -75,7 +75,7 @@
     new THREE.PlaneGeometry(460, 210),
     new THREE.MeshBasicMaterial({ map: skyTex, fog: false, depthWrite: false })
   );
-  sky.position.set(0, 40, -102);
+  sky.position.set(0, 40, -112);
   sky.renderOrder = -3;
   scene.add(sky);
 
@@ -92,7 +92,7 @@
     map: glowTex, fog: false, depthWrite: false, transparent: true, opacity: 0.6,
   }));
   horizonGlow.scale.set(120, 30, 1);
-  horizonGlow.position.set(0, 7, -98);
+  horizonGlow.position.set(0, 6, -108);
   horizonGlow.renderOrder = -2;
   scene.add(horizonGlow);
 
@@ -113,70 +113,85 @@
   gridAccent.material.depthWrite = false;
   scene.add(gridAccent);
 
-  /* ---------- город на горизонте: тёмные дома со светящимися окнами ---------- */
-  function cityTexture(cols, rows, litRatio) {
-    return canvasTexture(128, 256, function (ctx, w, h) {
-      ctx.fillStyle = "#0c1019";
-      ctx.fillRect(0, 0, w, h);
-      var warm = ["#ffb26b", "#ffd9a0", "#f0864f", "#c9d4ea"];
-      var cw = w / cols, rh = h / rows;
-      for (var yy = 0; yy < rows; yy++) {
-        for (var xx = 0; xx < cols; xx++) {
-          var lit = Math.random() < litRatio;
-          ctx.globalAlpha = lit ? 0.55 + Math.random() * 0.45 : 1;
-          ctx.fillStyle = lit
-            ? warm[Math.floor(Math.random() * warm.length)]
-            : "#161c2a";
-          ctx.fillRect(xx * cw + 2, yy * rh + 2, cw - 4, rh - 4);
-          ctx.globalAlpha = 1;
+  /* ---------- панорама города: два силуэта-билборда у горизонта ---------- */
+  function drawSkyline(ctx, w, h, o) {
+    var warm = ["#ffb26b", "#ffd9a0", "#f0864f", "#cfe0ff"];
+    var x = 10;
+    while (x < w - 40) {
+      var bw = 16 + Math.random() * 52;
+      var bh = h * (0.07 + Math.random() * (o.maxH - 0.07));
+      var shade = Math.round(9 + Math.random() * 9);
+      ctx.fillStyle = "rgb(" + shade + "," + (shade + 4) + "," + (shade + 10) + ")";
+      ctx.fillRect(x, h - bh, bw, bh);
+      // светящиеся окна
+      var cols = Math.max(2, Math.floor(bw / 7));
+      var rows = Math.max(2, Math.floor(bh / 9));
+      for (var r = 0; r < rows; r++) {
+        for (var c = 0; c < cols; c++) {
+          if (Math.random() < o.lit) {
+            ctx.fillStyle = warm[(Math.random() * warm.length) | 0];
+            ctx.globalAlpha = o.litAlpha * (0.45 + Math.random() * 0.55);
+            ctx.fillRect(x + 3 + c * 7, h - bh + 4 + r * 9, 4, 5);
+            ctx.globalAlpha = 1;
+          }
         }
       }
+      // антенна — на её кончике позже «сядет» мигающий маячок
+      if (bh > h * (o.maxH * 0.55) && Math.random() < 0.5) {
+        var ax = x + bw / 2;
+        var ay = h - bh - 12;
+        ctx.strokeStyle = "rgb(12,16,26)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ax, h - bh);
+        ctx.lineTo(ax, ay);
+        ctx.stroke();
+        if (o.antennas && o.antennas.length < 6) {
+          o.antennas.push({ fx: (ax + 1) / w, fy: ay / h });
+        }
+      }
+      x += bw + 6 + Math.random() * 26;
+    }
+  }
+
+  function skylineLayer(z, planeW, planeH, opts) {
+    opts.antennas = [];
+    var tex = canvasTexture(2048, 256, function (ctx, w, h) {
+      ctx.clearRect(0, 0, w, h);
+      drawSkyline(ctx, w, h, opts);
+      // дымка снизу — город «сидит» в тумане, а не висит
+      var g = ctx.createLinearGradient(0, h * 0.6, 0, h);
+      g.addColorStop(0, "rgba(11,14,21,0)");
+      g.addColorStop(1, "rgba(11,14,21,0.95)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, h * 0.6, w, h * 0.4);
     });
+    var mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(planeW, planeH),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false })
+    );
+    mesh.position.set(0, planeH / 2 - 1.2, z);
+    mesh.renderOrder = opts.order;
+    scene.add(mesh);
+    return { mesh: mesh, antennas: opts.antennas, planeW: planeW, planeH: planeH, z: z };
   }
 
-  var CITY_N = 42;
-  var cityGeo = new THREE.BoxGeometry(1, 1, 1);
-  var roofMat = new THREE.MeshBasicMaterial({ color: 0x0a0e18 });
-  var cityMeshes = [
-    cityTexture(7, 16, 0.38),
-    cityTexture(5, 12, 0.24),
-    cityTexture(9, 20, 0.5),
-  ].map(function (tex) {
-    // стены с окнами, крыша — тёмная (индексы граней: бока, верх, низ, бока)
-    var wall = new THREE.MeshBasicMaterial({ map: tex });
-    var m = new THREE.InstancedMesh(cityGeo, [wall, wall, roofMat, roofMat, wall, wall], 14);
-    scene.add(m);
-    return m;
-  });
+  // дальний ряд — бледнее и ниже, ближний — контрастнее
+  var cityFar = skylineLayer(-104, 150, 18.75, { maxH: 0.22, lit: 0.16, litAlpha: 0.4, order: -1 });
+  var cityNear = skylineLayer(-92, 140, 17.5, { maxH: 0.32, lit: 0.3, litAlpha: 0.95, order: 0 });
 
-  var tops = [];
-  var dummy = new THREE.Object3D();
-  var counters = [0, 0, 0];
-  for (var i = 0; i < CITY_N; i++) {
-    var gi = i % 3;
-    if (counters[gi] >= 14) gi = (gi + 1) % 3;
-    var side = i % 2 === 0 ? 1 : -1;
-    var w = 2.5 + Math.random() * 3;
-    var h = 2 + Math.random() * 4;
-    var d = 2 + Math.random() * 2;
-    var bx = side * (14 + Math.random() * 44);
-    var bz = -(80 + Math.random() * 20);
-    dummy.position.set(bx, h / 2, bz);
-    dummy.scale.set(w, h, d);
-    dummy.updateMatrix();
-    cityMeshes[gi].setMatrixAt(counters[gi]++, dummy.matrix);
-    if (tops.length < 5 && Math.random() < 0.25) tops.push({ x: bx, y: h, z: bz });
-  }
-  cityMeshes.forEach(function (m) { m.instanceMatrix.needsUpdate = true; });
-
-  /* ---------- красные маячки на крышах ---------- */
+  /* ---------- красные маячки на антеннах ближнего ряда ---------- */
   var beaconMat = new THREE.SpriteMaterial({
     map: glowTex, fog: false, transparent: true, opacity: 0.6, depthWrite: false,
   });
-  var beacons = tops.map(function (p, i) {
+  var beacons = cityNear.antennas.slice(0, 5).map(function (a, i) {
     var s = new THREE.Sprite(beaconMat.clone());
-    s.scale.set(1.5, 1.5, 1);
-    s.position.set(p.x, p.y + 0.6, p.z);
+    s.scale.set(1.6, 1.6, 1);
+    s.position.set(
+      (a.fx - 0.5) * cityNear.planeW,
+      cityNear.mesh.position.y + cityNear.planeH / 2 - a.fy * cityNear.planeH,
+      cityNear.z + 0.5
+    );
     s.userData.phase = i * 1.7;
     scene.add(s);
     return s;
@@ -197,7 +212,7 @@
   /* ---------- редкие красные точки на узлах ---------- */
   var DOTS = 30;
   var dotPos = [];
-  for (i = 0; i < DOTS; i++) {
+  for (var i = 0; i < DOTS; i++) {
     dotPos.push(
       (Math.floor(Math.random() * GRID_DIV) - GRID_DIV / 2) * CELL,
       0.05,
@@ -216,7 +231,7 @@
   var SNOW_N = 260;
   var snow = { baseX: [], z: [], speed: [], sway: [], phase: [] };
   var snowPos = new Float32Array(SNOW_N * 3);
-  for (i = 0; i < SNOW_N; i++) {
+  for (var i = 0; i < SNOW_N; i++) {
     snow.baseX.push((Math.random() * 2 - 1) * 44);
     snow.z.push(-66 + Math.random() * 80);
     snow.speed.push(0.8 + Math.random() * 1.4);
@@ -237,7 +252,7 @@
   var DUST_N = 110;
   var dust = { baseX: [], baseY: [], z: [], phase: [] };
   var dustPos = new Float32Array(DUST_N * 3);
-  for (i = 0; i < DUST_N; i++) {
+  for (var i = 0; i < DUST_N; i++) {
     dust.baseX.push((Math.random() * 2 - 1) * 40);
     dust.baseY.push(0.5 + Math.random() * 13);
     dust.z.push(-55 + Math.random() * 62);
