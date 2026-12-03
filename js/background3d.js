@@ -10,8 +10,6 @@
    · слабое слежение камеры за курсором
    · при prefers-reduced-motion / без WebGL — тёмный CSS-фон
    ============================================================ */
-import * as THREE from "three";
-
 (function () {
   "use strict";
 
