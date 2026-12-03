@@ -229,34 +229,38 @@
   moonHalo.position.copy(moon.position);
   scene.add(moonHalo);
 
-  /* ---------- северное сияние ---------- */
-  var auroraTex = canvasTexture(256, 512, function (ctx, w, h) {
-    for (var i = 0; i < 60; i++) {
-      var x = Math.random() * w;
-      var lw = 5 + Math.random() * 18;
-      var g = ctx.createLinearGradient(0, h * 0.15, 0, h);
-      g.addColorStop(0, "rgba(60,255,190,0)");
-      g.addColorStop(0.5, "rgba(60,255,190," + (0.18 + Math.random() * 0.3).toFixed(3) + ")");
-      g.addColorStop(0.85, "rgba(130,90,255," + (0.1 + Math.random() * 0.18).toFixed(3) + ")");
-      g.addColorStop(1, "rgba(130,90,255,0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(x, h * 0.15, lw, h * 0.85);
-    }
+  /* ---------- машина-дрифтер вдалеке ---------- */
+  var driftTex = canvasTexture(256, 96, function (ctx, w, h) {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "rgb(18,22,32)";
+    ctx.fillRect(30, 42, 196, 30);
+    ctx.beginPath();
+    ctx.moveTo(74, 42); ctx.lineTo(92, 24); ctx.lineTo(168, 24); ctx.lineTo(186, 42); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(140,180,235,0.45)";
+    ctx.fillRect(96, 28, 66, 12);
+    ctx.fillStyle = "rgba(255,64,44,0.95)";
+    ctx.fillRect(26, 48, 12, 9);
+    ctx.fillStyle = "rgba(255,232,190,0.95)";
+    ctx.fillRect(218, 48, 12, 9);
+    ctx.fillStyle = "rgb(7,9,13)";
+    ctx.fillRect(56, 70, 36, 20);
+    ctx.fillRect(164, 70, 36, 20);
   });
-  var auroras = [
-    { spr: null, baseX: -26, phase: 0 },
-    { spr: null, baseX: 22, phase: 2.1 },
-  ];
-  auroras.forEach(function (a, i) {
-    a.spr = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: auroraTex, transparent: true, opacity: 0.13,
-      blending: THREE.AdditiveBlending, fog: false, depthWrite: false
+  var driftCar = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.5, 2.4),
+    new THREE.MeshBasicMaterial({ map: driftTex, transparent: true, fog: true, depthWrite: false })
+  );
+  driftCar.position.set(-30, 1.35, -44);
+  scene.add(driftCar);
+  var driftSmoke = [];
+  for (var si = 0; si < 5; si++) {
+    var dsp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, color: 0x8f9ab0, transparent: true, opacity: 0, fog: true, depthWrite: false
     }));
-    a.spr.scale.set(90, 30, 1);
-    a.spr.position.set(a.baseX, 27, -97);
-    a.spr.renderOrder = -1;
-    scene.add(a.spr);
-  });
+    dsp.scale.set(1.4, 1.4, 1);
+    scene.add(dsp);
+    driftSmoke.push(dsp);
+  }
 
   /* ---------- красные маячки на антеннах ближнего ряда ---------- */
   var beaconMat = new THREE.SpriteMaterial({
@@ -431,12 +435,26 @@
     starMatB.opacity = 0.35 + 0.15 * Math.sin(t * 0.9 + 2);
     moonHalo.material.opacity = 0.13 + 0.05 * Math.sin(t * 0.4);
 
-    // северное сияние медленно плывёт
-    auroras.forEach(function (a) {
-      a.spr.position.x = a.baseX + Math.sin(t * 0.05 + a.phase) * 8;
-      a.spr.material.opacity = 0.35 + 0.15 * Math.sin(t * 0.13 + a.phase);
-      a.spr.material.rotation = Math.sin(t * 0.07 + a.phase) * 0.06;
-    });
+    /* ---------- дрифтер: проезжает вдалеке, дымит и уходит ---------- */
+    var dcycle = 11, ddrive = 7.5;
+    var dt2 = t % dcycle;
+    var dir = Math.floor(t / dcycle) % 2 === 0 ? 1 : -1;
+    if (dt2 < ddrive) {
+      var dp = dt2 / ddrive;
+      driftCar.visible = true;
+      driftCar.position.x = dir * (-30 + dp * 60);
+      driftCar.scale.x = 6.5 * dir;
+      driftCar.rotation.z = -0.16 * dir;
+      driftSmoke.forEach(function (sp, si) {
+        sp.position.x = driftCar.position.x - dir * (1.2 + si * 1.0);
+        sp.position.y = 1.1 + si * 0.16;
+        sp.position.z = driftCar.position.z;
+        sp.material.opacity = (1 - dp * 0.4) * (0.28 - si * 0.05);
+      });
+    } else {
+      driftCar.visible = false;
+      driftSmoke.forEach(function (sp) { sp.material.opacity = 0; });
+    }
 
     // снег падает и покачивается
     for (var j = 0; j < SNOW_N; j++) {
