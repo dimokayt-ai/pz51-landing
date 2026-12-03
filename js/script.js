@@ -126,6 +126,19 @@ document.querySelectorAll(".car-card__cta[data-car]").forEach((btn) => {
   });
 });
 
+/* ---------- Из мини-приложения/ссылки: ?car=... — предзаполняем форму ---------- */
+const carParam = new URLSearchParams(location.search).get("car");
+if (carParam) {
+  const queryField = document.getElementById("f-query");
+  if (queryField && !queryField.value) {
+    queryField.value = "Интересует: " + carParam;
+    setTimeout(() => {
+      document.getElementById("lead").scrollIntoView({ behavior: "smooth", block: "start" });
+      nameInput && nameInput.focus();
+    }, 600);
+  }
+}
+
 /* ---------- Валидация формы ---------- */
 const form = document.getElementById("lead-form");
 const nameInput = document.getElementById("f-name");

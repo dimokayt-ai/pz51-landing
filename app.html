@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="robots" content="noindex, nofollow">
+  <title>PZ51 — Авто из Китая · Каталог</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e15; --surface: #151a27; --surface2: #1a2131;
+      --border: rgba(255,255,255,.08); --border2: rgba(255,255,255,.14);
+      --text: #eef1f8; --muted: #98a2b8;
+      --accent: #e8352e; --accent2: #ff6b4a; --green: #35c77b; --blue: #3b82f6;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      font-size: 15px; line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: 24px;
+    }
+    .head { padding: 18px 16px 10px; display: flex; align-items: center; gap: 12px; }
+    .head img { width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--border2); }
+    .head .t { line-height: 1.2; }
+    .head .t strong { font-size: 16px; }
+    .head .t small { display: block; color: var(--muted); font-size: 12px; }
+    .sub { padding: 0 16px 14px; color: var(--muted); font-size: 13.5px; }
+    .cars { display: flex; flex-direction: column; gap: 12px; padding: 0 12px; }
+    .car {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden;
+    }
+    .car .media { position: relative; }
+    .car .media img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
+    .car .badge {
+      position: absolute; top: 10px; left: 10px;
+      font-size: 11.5px; font-weight: 800; color: #fff;
+      padding: 4px 12px; border-radius: 999px;
+      background: rgba(232, 53, 46, .92);
+    }
+    .car .badge.green { background: rgba(21, 128, 82, .92); }
+    .car .badge.blue { background: rgba(37, 99, 235, .92); }
+    .car .body { padding: 14px 14px 16px; }
+    .car .row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .car h3 { font-size: 15.5px; font-weight: 800; }
+    .car .price { font-weight: 800; font-size: 15px; color: var(--accent2); white-space: nowrap; }
+    .car .price small { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+    .car ul { list-style: none; margin: 8px 0 0; }
+    .car li { position: relative; padding-left: 15px; font-size: 13px; color: var(--muted); margin-bottom: 3px; }
+    .car li::before { content: ""; position: absolute; left: 0; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: .7; }
+    .car .btn {
+      display: block; text-align: center; margin-top: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff; font-weight: 800; font-size: 14.5px;
+      border-radius: 999px; padding: 11px 16px; text-decoration: none;
+    }
+    .foot { text-align: center; padding: 18px 16px 6px; }
+    .foot a.btn {
+      display: inline-block; text-align: center;
+      background: rgba(255,255,255,.06); border: 1px solid var(--border2);
+      color: var(--text); font-weight: 700; font-size: 14px;
+      border-radius: 999px; padding: 11px 22px; text-decoration: none;
+    }
+    .foot small { display: block; margin-top: 10px; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <img src="https://dimokayt-ai.github.io/pz51-landing/images/avatar.jpg" alt="PZ51">
+    <div class="t">
+      <strong>PZ51 · Авто из Китая под ключ</strong>
+      <small>Полярные Зори · Мурманск</small>
+    </div>
+  </div>
+  <p class="sub">Актуальные автомобили из Китая — цены под ключ, с доставкой и растаможкой. Обновляется прямо из кабинета админа.</p>
+
+  <div class="cars" id="cars"><p style="padding:0 16px;color:var(--muted)">Загружаю каталог…</p></div>
+
+  <div class="foot">
+    <a class="btn" id="site-link" href="https://dimokayt-ai.github.io/pz51-landing/" target="_blank" rel="noopener">Открыть сайт · оставить заявку</a>
+    <small>Полный сайт: dimokayt-ai.github.io/pz51-landing</small>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+      try {
+        if (window.Telegram && Telegram.WebApp) {
+          Telegram.WebApp.ready();
+          Telegram.WebApp.expand();
+          Telegram.WebApp.setHeaderColor("#0b0e15");
+          Telegram.WebApp.setBackgroundColor("#0b0e15");
+        }
+      } catch (e) {}
+
+      var badgeClass = { "В наличии в Китае": " green", "В пути": " blue" };
+      var SITE = "https://dimokayt-ai.github.io/pz51-landing/";
+
+      fetch("js/cars-data.js").then(function (r) { return r.text(); }).then(function (text) {
+        var start = text.indexOf("[");
+        var end = text.lastIndexOf("]");
+        var cars = JSON.parse(text.slice(start, end + 1));
+        var box = document.getElementById("cars");
+        var html = "";
+        cars.forEach(function (car) {
+          if (car.hidden) return;
+          html += "<div class='car'>"
+            + "<div class='media'><img src='" + SITE + car.image + "' alt='" + (car.alt || car.title) + "'>"
+            + "<span class='badge" + (badgeClass[car.badge] || "") + "'>" + car.badge + "</span></div>"
+            + "<div class='body'>"
+            + "<div class='row'><h3>" + car.title + "</h3>"
+            + "<span class='price'>" + car.price + " <small>" + (car.priceNote || "") + "</small></span></div>"
+            + "<ul>" + car.specs.map(function (s) { return "<li>" + s + "</li>"; }).join("") + "</ul>"
+            + "<a class='btn' href='" + SITE + "?car=" + encodeURIComponent(car.title) + "' target='_blank' rel='noopener'>Оставить заявку на этот авто</a>"
+            + "</div></div>";
+        });
+        box.innerHTML = html || "<p style='padding:0 16px;color:var(--muted)'>Пока машины скрыты — напишите нам, подберём под ваш бюджет.</p>";
+      }).catch(function () {
+        document.getElementById("cars").innerHTML = "<p style='padding:0 16px;color:var(--muted)'>Не удалось загрузить каталог. Откройте сайт напрямую.</p>";
+      });
+    })();
+  </script>
+</body>
+</html>
