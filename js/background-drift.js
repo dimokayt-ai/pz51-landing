@@ -77,6 +77,32 @@ if (scene) {
     car.traverse(function (o) {
       if (o.isMesh && /wheel|tyre|tire|rim|колес/i.test(o.name || "")) wheels.push(o);
     });
+    if (wheels.length === 0) {
+      /* колёса без имён — ищем по форме: низкие «диски» в нижней части по бокам */
+      const carBoxAll = new THREE.Box3().setFromObject(car);
+      const carSizeAll = new THREE.Vector3(); carBoxAll.getSize(carSizeAll);
+      const carCenterAll = new THREE.Vector3(); carBoxAll.getCenter(carCenterAll);
+      const candidates = [];
+      car.traverse(function (o) {
+        if (!o.isMesh) return;
+        const b = new THREE.Box3().setFromObject(o);
+        const s = new THREE.Vector3(); b.getSize(s);
+        const c = new THREE.Vector3(); b.getCenter(c);
+        const smallest = Math.min(s.x, s.y, s.z);
+        const biggest = Math.max(s.x, s.y, s.z);
+        const isLow = c.y < carCenterAll.y + carSizeAll.y * 0.18;
+        const isSide = Math.abs(c.x - carCenterAll.x) > carSizeAll.x * 0.28;
+        const isDisc = smallest < carSizeAll.x * 0.12 && biggest > smallest * 2.5;
+        if (isLow && isSide && isDisc) candidates.push({ o: o, score: biggest / (smallest + 0.001) });
+      });
+      candidates.sort(function (a, b) { return b.score - a.score; });
+      const taken = [];
+      candidates.forEach(function (cd) {
+        const wp = new THREE.Vector3(); cd.o.getWorldPosition(wp);
+        const tooClose = taken.some(function (t) { return t.distanceTo(wp) < carSizeAll.x * 0.18; });
+        if (!tooClose && taken.length < 4) { taken.push(wp); wheels.push(cd.o); }
+      });
+    }
     wheels.forEach(function (w) {
       const b = new THREE.Box3().setFromObject(w);
       const s = new THREE.Vector3(); b.getSize(s);
