@@ -174,12 +174,89 @@
     mesh.position.set(0, planeH / 2 - 1.2, z);
     mesh.renderOrder = opts.order;
     scene.add(mesh);
-    return { mesh: mesh, antennas: opts.antennas, planeW: planeW, planeH: planeH, z: z };
+    return { mesh: mesh, antennas: opts.antennas, planeW: planeW, planeH: planeH, z: z, tex: tex };
   }
 
   // дальний ряд — бледнее и ниже, ближний — контрастнее
   var cityFar = skylineLayer(-104, 150, 18.75, { maxH: 0.22, lit: 0.16, litAlpha: 0.4, order: -1 });
   var cityNear = skylineLayer(-92, 140, 17.5, { maxH: 0.32, lit: 0.3, litAlpha: 0.95, order: 0 });
+
+  /* ---------- отражения города на мокрой дороге ---------- */
+  function cityReflection(src, opacity) {
+    var m = new THREE.Mesh(
+      new THREE.PlaneGeometry(src.planeW, src.planeH),
+      new THREE.MeshBasicMaterial({
+        map: src.tex, transparent: true, opacity: opacity,
+        blending: THREE.AdditiveBlending, fog: false, depthWrite: false
+      })
+    );
+    m.scale.y = -1;
+    m.position.set(0, -(src.planeH / 2 - 1.2), src.z);
+    scene.add(m);
+    return m;
+  }
+  cityReflection(cityFar, 0.06);
+  cityReflection(cityNear, 0.12);
+
+  /* ---------- звёзды ---------- */
+  var STAR_N = 150;
+  var starPos = new Float32Array(STAR_N * 3);
+  for (var i = 0; i < STAR_N; i++) {
+    starPos[i * 3] = (Math.random() * 2 - 1) * 80;
+    starPos[i * 3 + 1] = 8 + Math.random() * 30;
+    starPos[i * 3 + 2] = -100 + Math.random() * 16;
+  }
+  var starGeoA = new THREE.BufferGeometry();
+  starGeoA.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+  var starMatA = new THREE.PointsMaterial({ color: 0xcfe0ff, size: 0.13, transparent: true, opacity: 0.6, sizeAttenuation: true, fog: false, depthWrite: false });
+  scene.add(new THREE.Points(starGeoA, starMatA));
+  var starGeoB = new THREE.BufferGeometry();
+  starGeoB.setAttribute("position", new THREE.BufferAttribute(starPos.slice(), 3));
+  var starMatB = new THREE.PointsMaterial({ color: 0xaac2ff, size: 0.09, transparent: true, opacity: 0.4, sizeAttenuation: true, fog: false, depthWrite: false });
+  scene.add(new THREE.Points(starGeoB, starMatB));
+
+  /* ---------- луна ---------- */
+  var moon = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, color: 0xdde8ff, fog: false, transparent: true, opacity: 0.5, depthWrite: false
+  }));
+  moon.scale.set(6, 6, 1);
+  moon.position.set(-30, 24, -96);
+  scene.add(moon);
+  var moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, color: 0x9db8e8, fog: false, transparent: true, opacity: 0.16, depthWrite: false
+  }));
+  moonHalo.scale.set(18, 18, 1);
+  moonHalo.position.copy(moon.position);
+  scene.add(moonHalo);
+
+  /* ---------- северное сияние ---------- */
+  var auroraTex = canvasTexture(256, 512, function (ctx, w, h) {
+    for (var i = 0; i < 46; i++) {
+      var x = Math.random() * w;
+      var lw = 5 + Math.random() * 16;
+      var g = ctx.createLinearGradient(0, h * 0.25, 0, h);
+      g.addColorStop(0, "rgba(60,255,190,0)");
+      g.addColorStop(0.55, "rgba(60,255,190," + (0.05 + Math.random() * 0.1).toFixed(3) + ")");
+      g.addColorStop(0.85, "rgba(120,80,255," + (0.03 + Math.random() * 0.06).toFixed(3) + ")");
+      g.addColorStop(1, "rgba(120,80,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x, h * 0.25, lw, h * 0.75);
+    }
+  });
+  var auroras = [
+    { spr: null, baseX: -26, phase: 0 },
+    { spr: null, baseX: 22, phase: 2.1 },
+  ];
+  auroras.forEach(function (a, i) {
+    a.spr = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: auroraTex, transparent: true, opacity: 0.13,
+      blending: THREE.AdditiveBlending, fog: false, depthWrite: false
+    }));
+    a.spr.scale.set(90, 30, 1);
+    a.spr.position.set(a.baseX, 27, -97);
+    a.spr.renderOrder = -1;
+    scene.add(a.spr);
+  });
 
   /* ---------- красные маячки на антеннах ближнего ряда ---------- */
   var beaconMat = new THREE.SpriteMaterial({
@@ -347,6 +424,18 @@
     // маячки мигают вразнобой
     beacons.forEach(function (b) {
       b.material.opacity = Math.sin(t * 1.3 + b.userData.phase) > 0.2 ? 0.55 : 0.05;
+    });
+
+    // звёзды мерцают, лунное гало дышит
+    starMatA.opacity = 0.5 + 0.2 * Math.sin(t * 0.7);
+    starMatB.opacity = 0.35 + 0.15 * Math.sin(t * 0.9 + 2);
+    moonHalo.material.opacity = 0.13 + 0.05 * Math.sin(t * 0.4);
+
+    // северное сияние медленно плывёт
+    auroras.forEach(function (a) {
+      a.spr.position.x = a.baseX + Math.sin(t * 0.05 + a.phase) * 8;
+      a.spr.material.opacity = 0.11 + 0.05 * Math.sin(t * 0.13 + a.phase);
+      a.spr.material.rotation = Math.sin(t * 0.07 + a.phase) * 0.06;
     });
 
     // снег падает и покачивается
