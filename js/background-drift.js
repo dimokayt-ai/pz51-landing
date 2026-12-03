@@ -185,7 +185,7 @@ if (scene) {
 
     const halfLen = size2.x / 2;
     let passStart = null;
-    let nextPassAt = performance.now() + 2400; // первый проезд — когда сайт уже открылся и устаканился
+    let nextPassAt = performance.now() + 300; // первый проезд — сразу, как только модель готова
     let lastFire = 0;
     window.__pz51drift = {
       loaded: true,
