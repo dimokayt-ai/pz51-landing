@@ -6,7 +6,7 @@
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js";
 
 const MODEL_URL = "models/car.glb";
-const PASS_DURATION = 3.2;   // секунд на проезд (чуть медленнее)
+const PASS_DURATION = 3.8;   // секунд на проезд (ещё чуть медленнее)
 const REPEAT_EVERY = 30;     // секунд между проездами
 const ROAD_Z = -26;          // насколько глубоко в сцене
 const CAR_LENGTH = 7;        // длина машины в сценах сцены
@@ -97,6 +97,24 @@ if (scene) {
     }
 
     const halfLen = size2.x / 2;
+    const baseYaw = car.rotation.y;
+    const baseY = car.position.y;
+
+    /* колёса: мелкие меши у земли — крутим их на ходу */
+    const wheels = [];
+    let spinAxis = "x";
+    car.traverse(function (o) {
+      if (!o.isMesh) return;
+      var b = new THREE.Box3().setFromObject(o);
+      var s = new THREE.Vector3(); b.getSize(s);
+      var nm = (o.name || "").toLowerCase();
+      if (/wheel|tyre|tire|колёс|колес/.test(nm) ||
+          (b.min.y < 1 && b.max.y < 1.6 && s.y < 1.9 && s.x < 2.3 && s.z < 2.3)) {
+        wheels.push(o);
+      }
+    });
+    if (Math.abs(baseYaw) % (Math.PI * 2) < 1) spinAxis = "z";
+
     let passStart = null;
     let nextPassAt = performance.now() + 2400; // первый проезд — когда сайт уже открылся и устаканился
     let lastFire = 0;
@@ -107,7 +125,8 @@ if (scene) {
         prepareMs: +(performance.now() - t0).toFixed(0),
         prewarmMs: prewarmMs,
         prewarmError: prewarmError
-      }
+      },
+      wheels: wheels.length
     };
 
     function spawnFire(x) {
@@ -138,6 +157,16 @@ if (scene) {
           car.visible = true;
           const p = t / PASS_DURATION;
           car.position.x = -70 + p * 140; // заезжает из-за кадра — появления нет
+
+          /* анимация заноса: рыскание носом, крен, лёгкий подскок и боковое скольжение */
+          const ph = t * 5;
+          car.rotation.y = baseYaw + 0.11 * Math.sin(ph);
+          car.rotation.z = -0.16 * dir + 0.04 * Math.sin(ph * 0.8);
+          car.position.z = ROAD_Z + 0.22 * Math.sin(ph * 0.5);
+          car.position.y = baseY + 0.035 * Math.abs(Math.sin(ph));
+
+          /* крутим колёса */
+          wheels.forEach(function (w) { w.rotation[spinAxis] -= 0.32; });
           if (performance.now() - lastFire > 40) {
             spawnFire(car.position.x - halfLen);
             if (Math.random() < 0.6) spawnFire(car.position.x - halfLen - 0.4);
