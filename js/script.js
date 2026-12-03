@@ -311,36 +311,47 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-/* ---------- Экран загрузки: прячем, когда модель и библиотеки готовы ---------- */
+/* ---------- Экран загрузки: кружок обводится по мере загрузки ---------- */
 (function () {
   const overlay = document.getElementById("site-loader");
   if (!overlay) return;
-  const bar = document.getElementById("site-loader-bar");
+  const ring = document.getElementById("site-loader-ring");
   const txt = document.getElementById("site-loader-text");
-  const started = Date.now();
+  const C = 2 * Math.PI * 21; // длина окружности
 
+  function setRing(k) {
+    if (ring) ring.setAttribute("stroke-dasharray", (C * k).toFixed(1) + " " + C.toFixed(1));
+  }
   function hideLoader() {
+    setRing(1);
     overlay.style.opacity = "0";
     setTimeout(function () { if (overlay.parentNode) overlay.remove(); }, 500);
   }
 
   window.addEventListener("load", function () {
     const timer = setInterval(function () {
-      const p = window.__pz51_loadProgress || 0;
       const modelDone = window.__pz51drift && (window.__pz51drift.loaded || window.__pz51drift.error);
-      const elapsed = Date.now() - started;
-      if (bar) bar.style.width = (modelDone ? 100 : Math.max(12, Math.min(92, 10 + p * 0.82))) + "%";
-      if (txt) txt.textContent = modelDone ? "Почти готово…" : "Загружаем 3D-модель… " + p + "%";
-      if (modelDone && elapsed > 700) {
+      const sceneReady = window.__pz51bg3dReady === true;
+      const p = window.__pz51_loadProgress || 0;
+
+      let k = 0.22 + (p / 100) * 0.7;   // 22% — библиотеки, до 92% — модель
+      let status = "Загрузка библиотек…";
+      if (window.__pz51_loadProgress !== undefined) status = "Загружаем 3D-модель… " + p + "%";
+      if (modelDone && sceneReady) { k = 1; status = "Почти готово…"; }
+
+      setRing(Math.min(k, 1));
+      if (txt) txt.textContent = status;
+
+      if (k >= 1) {
         clearInterval(timer);
-        hideLoader();
+        setTimeout(hideLoader, 450);
       }
-    }, 130);
-    // страховка: экран не держим дольше 25 секунд
+    }, 180);
+    // страховка: экран не держим дольше 30 секунд
     setTimeout(function () {
       clearInterval(timer);
       hideLoader();
-    }, 25000);
+    }, 30000);
   });
 })();
 

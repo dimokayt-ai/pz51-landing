@@ -437,6 +437,7 @@
   }
 
   tick();
+  window.__pz51bg3dReady = true; // 3D-сцена отрисована — экран загрузки может закрываться
 
   /* ---------- resize / экономия в скрытой вкладке ---------- */
   window.addEventListener("resize", function () {
