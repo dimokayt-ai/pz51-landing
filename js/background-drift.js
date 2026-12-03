@@ -74,6 +74,47 @@ if (scene) {
     /* запоминаем: всё загрузилось — при следующем визите лоадер не показываем */
     try { localStorage.setItem("pz51_all_loaded", String(Date.now())); } catch (e) {}
 
+    const halfLen = size2.x / 2;
+    const baseYaw = car.rotation.y;
+    const baseY = car.position.y;
+
+    /* колёса: ищем мелкие меши у земли (ДО прогрева — иначе размеры кэшируются нулями) */
+    const wheels = [];
+    let spinAxis = "x";
+    car.traverse(function (o) {
+      if (!o.isMesh) return;
+      var b = new THREE.Box3().setFromObject(o);
+      var s = new THREE.Vector3(); b.getSize(s);
+      var nm = (o.name || "").toLowerCase();
+      if (/wheel|tyre|tire|колёс|колес/.test(nm) ||
+          (b.min.y < 1.2 && b.max.y < 1.9 && s.y < 2 && s.x < 2.4 && s.z < 2.4)) {
+        wheels.push(o);
+      }
+    });
+    if (Math.abs(baseYaw) % (Math.PI * 2) < 1) spinAxis = "z";
+
+    /* запасные колёса-диски, если в модели отдельные колёса не нашлись */
+    if (wheels.length === 0) {
+      for (var wi = 0; wi < 4; wi++) {
+        var pivot = new THREE.Object3D();
+        pivot.position.set(wi % 2 === 0 ? -0.92 : 0.92, 0.55, wi < 2 ? 2.1 : -2.1);
+        pivot.rotation.y = Math.PI / 2;
+        var disc = new THREE.Mesh(
+          new THREE.CircleGeometry(0.58, 24),
+          new THREE.MeshBasicMaterial({ color: 0x0a0d14, side: THREE.DoubleSide })
+        );
+        var rim = new THREE.Mesh(
+          new THREE.RingGeometry(0.38, 0.54, 24),
+          new THREE.MeshBasicMaterial({ color: 0x7d8ba6, side: THREE.DoubleSide })
+        );
+        rim.position.z = 0.01;
+        pivot.add(disc); pivot.add(rim);
+        car.add(pivot);
+        wheels.push(rim);
+      }
+      spinAxis = "z";
+    }
+
     /* прогрев GPU: компилируем материалы и заливаем геометрию ДО показа — без пролага */
     const t0 = performance.now();
     let prewarmMs = 0, prewarmError = null;
@@ -95,25 +136,6 @@ if (scene) {
         prewarmError = String(e && e.message || e);
       }
     }
-
-    const halfLen = size2.x / 2;
-    const baseYaw = car.rotation.y;
-    const baseY = car.position.y;
-
-    /* колёса: мелкие меши у земли — крутим их на ходу */
-    const wheels = [];
-    let spinAxis = "x";
-    car.traverse(function (o) {
-      if (!o.isMesh) return;
-      var b = new THREE.Box3().setFromObject(o);
-      var s = new THREE.Vector3(); b.getSize(s);
-      var nm = (o.name || "").toLowerCase();
-      if (/wheel|tyre|tire|колёс|колес/.test(nm) ||
-          (b.min.y < 1 && b.max.y < 1.6 && s.y < 1.9 && s.x < 2.3 && s.z < 2.3)) {
-        wheels.push(o);
-      }
-    });
-    if (Math.abs(baseYaw) % (Math.PI * 2) < 1) spinAxis = "z";
 
     let passStart = null;
     let nextPassAt = performance.now() + 2400; // первый проезд — когда сайт уже открылся и устаканился
