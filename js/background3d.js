@@ -14,6 +14,7 @@
   "use strict";
 
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (window.PZ51_CONFIG && window.PZ51_CONFIG.bg3d === false) return; // фон отключён в админке
   if (typeof THREE === "undefined") return;
 
   var canvas = document.createElement("canvas");

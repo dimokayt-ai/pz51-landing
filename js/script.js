@@ -12,6 +12,65 @@ const LEAD_ENDPOINT = "https://pz51-bot.dimokayt.workers.dev/";
 /* ---------- Год в футере ---------- */
 document.getElementById("year").textContent = new Date().getFullYear();
 
+/* ---------- Оформление и тексты из js/site-config.js ---------- */
+function lightenHex(hex, amt) {
+  var n = parseInt(hex.slice(1), 16);
+  if (isNaN(n)) return hex;
+  var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  r = Math.round(r + (255 - r) * amt);
+  g = Math.round(g + (255 - g) * amt);
+  b = Math.round(b + (255 - b) * amt);
+  return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+}
+function renderHeroTitle(t) {
+  var i = t.toLowerCase().indexOf("под ключ");
+  if (i >= 0) {
+    return esc(t.slice(0, i)) + '<span class="text-accent">' + esc(t.slice(i, i + 8)) + "</span>" + esc(t.slice(i + 8));
+  }
+  return esc(t);
+}
+function applyConfig() {
+  var cfg = window.PZ51_CONFIG || {};
+  if (cfg.accent && /^#[0-9a-fA-F]{6}$/.test(cfg.accent)) {
+    document.documentElement.style.setProperty("--accent", cfg.accent);
+    document.documentElement.style.setProperty("--accent-2", lightenHex(cfg.accent, 0.3));
+  }
+  if (cfg.heroBg) {
+    var hero = document.querySelector(".hero");
+    if (hero) {
+      hero.style.background = 'linear-gradient(180deg, rgba(11,14,21,.66), rgba(11,14,21,.94)), url("' + cfg.heroBg + '") center / cover no-repeat';
+    }
+  }
+  if (cfg.heroTitle) {
+    var title = document.querySelector(".hero__title");
+    if (title) title.innerHTML = renderHeroTitle(cfg.heroTitle);
+  }
+  if (cfg.heroSubtitle) {
+    var sub = document.querySelector(".hero__subtitle");
+    if (sub) sub.textContent = cfg.heroSubtitle;
+  }
+  if (cfg.phone) {
+    document.querySelectorAll("[data-phone]").forEach(function (el) { el.textContent = cfg.phone; });
+    document.querySelectorAll("[data-tel]").forEach(function (a) {
+      a.setAttribute("href", "tel:" + cfg.phone.replace(/\D/g, ""));
+    });
+  }
+  if (cfg.vk) {
+    document.querySelectorAll("[data-vk]").forEach(function (a) { a.setAttribute("href", cfg.vk); });
+    var m = cfg.vk.match(/club(\d+)/);
+    if (m) {
+      document.querySelectorAll("[data-vk-me]").forEach(function (a) {
+        a.setAttribute("href", "https://vk.me/club" + m[1]);
+      });
+    }
+  }
+  if (cfg.formHint) {
+    var q = document.getElementById("f-query");
+    if (q) q.placeholder = cfg.formHint;
+  }
+}
+applyConfig();
+
 /* ---------- Карточки авто рендерятся из js/cars-data.js ---------- */
 function renderCars() {
   var list = document.getElementById("cars-list");

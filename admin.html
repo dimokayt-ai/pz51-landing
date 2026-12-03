@@ -119,6 +119,42 @@
         <div class="msg ok" id="save-ok"></div>
         <div class="msg err" id="save-err"></div>
       </div>
+
+      <!-- ==================== ОФОРМЛЕНИЕ И ТЕКСТЫ ==================== -->
+      <div class="card" id="design-card">
+        <h2>🎨 Оформление и тексты сайта</h2>
+
+        <label>Цвет акцента (кнопки, выделения)</label>
+        <input type="color" id="cfg-accent" value="#e8352e" style="height:44px;padding:6px">
+
+        <label>Фон главного экрана (ссылка на картинку — необязательно)</label>
+        <input type="url" id="cfg-heroBg" placeholder="https://…/фон.jpg">
+
+        <label style="display:flex;align-items:center;gap:10px;margin-top:14px">
+          <input type="checkbox" id="cfg-bg3d" checked style="width:20px;height:20px">
+          3D-фон (сетка с городом) включён
+        </label>
+
+        <label>Заголовок на главной</label>
+        <input type="text" id="cfg-heroTitle">
+
+        <label>Подзаголовок на главной</label>
+        <textarea id="cfg-heroSubtitle" rows="3"></textarea>
+
+        <label>Телефон (шапка, контакты, подвал)</label>
+        <input type="text" id="cfg-phone">
+
+        <label>Ссылка сообщества ВК</label>
+        <input type="url" id="cfg-vk">
+
+        <label>Подсказка в форме заявки</label>
+        <input type="text" id="cfg-formHint">
+
+        <button class="btn" id="save-design-btn">💾 Сохранить оформление</button>
+        <p class="hint">Изменения на сайте через 1–2 минуты. Не понравилось — верни как было: старый цвет и тексты здесь же.</p>
+        <div class="msg ok" id="cfg-ok"></div>
+        <div class="msg err" id="cfg-err"></div>
+      </div>
     </section>
 
     <p class="foot">
@@ -175,6 +211,7 @@
             $who.innerHTML = "Вы вошли<span id='logout-btn'> · Выйти</span>";
             document.getElementById("logout-btn").addEventListener("click", logout);
             loadCars();
+            loadConfig();
           } else {
             throw new Error(silent ? "" : "Ключ не подошёл. Проверьте или запросите новый у Кирилла.");
           }
@@ -326,6 +363,74 @@
         }
       });
 
+      /* ---------- оформление и тексты ---------- */
+      var config = null, cfgSha = null;
+      var CFG_STORAGE = "pz51_config_cache";
+
+      function fillCfgFields(cfg) {
+        document.getElementById("cfg-accent").value = cfg.accent || "#e8352e";
+        document.getElementById("cfg-heroBg").value = cfg.heroBg || "";
+        document.getElementById("cfg-bg3d").checked = cfg.bg3d !== false;
+        document.getElementById("cfg-heroTitle").value = cfg.heroTitle || "";
+        document.getElementById("cfg-heroSubtitle").value = cfg.heroSubtitle || "";
+        document.getElementById("cfg-phone").value = cfg.phone || "";
+        document.getElementById("cfg-vk").value = cfg.vk || "";
+        document.getElementById("cfg-formHint").value = cfg.formHint || "";
+      }
+
+      async function loadConfig() {
+        try {
+          const res = await fetch("js/site-config.js");
+          if (!res.ok) throw new Error("load");
+          const text = await res.text();
+          const s = text.indexOf("{");
+          const e = text.lastIndexOf("}");
+          config = JSON.parse(text.slice(s, e + 1));
+          fillCfgFields(config);
+          localStorage.setItem(CFG_STORAGE, JSON.stringify(config));
+        } catch (e) {
+          const cached = localStorage.getItem(CFG_STORAGE);
+          if (cached) { config = JSON.parse(cached); fillCfgFields(config); }
+        }
+      }
+
+      document.getElementById("save-design-btn").addEventListener("click", async function () {
+        const $ok = document.getElementById("cfg-ok");
+        const $err = document.getElementById("cfg-err");
+        $ok.className = "msg"; $err.className = "msg";
+        const btn = document.getElementById("save-design-btn");
+        if (!storedHash) { showErr($err, "Сначала войдите."); return; }
+
+        config = {
+          accent: document.getElementById("cfg-accent").value,
+          heroBg: document.getElementById("cfg-heroBg").value.trim(),
+          bg3d: document.getElementById("cfg-bg3d").checked,
+          heroTitle: document.getElementById("cfg-heroTitle").value.trim(),
+          heroSubtitle: document.getElementById("cfg-heroSubtitle").value.trim(),
+          phone: document.getElementById("cfg-phone").value.trim(),
+          vk: document.getElementById("cfg-vk").value.trim(),
+          formHint: document.getElementById("cfg-formHint").value.trim()
+        };
+
+        btn.disabled = true;
+        btn.textContent = "Сохраняю…";
+        try {
+          const r = await apiCall({ type: "save-config", hash: storedHash, config: config });
+          const json = await r.json().catch(() => ({}));
+          if (!r.ok || !json.ok) {
+            throw new Error(r.status === 403 ? "Ключ не подошёл." : (json.error || "Ошибка (" + r.status + ")."));
+          }
+          localStorage.setItem(CFG_STORAGE, JSON.stringify(config));
+          $ok.textContent = "Готово! Обнови страницу сайта через 1–2 минуты.";
+          $ok.className = "msg ok";
+        } catch (e) {
+          showErr($err, e.message || "Не удалось сохранить.");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "💾 Сохранить оформление";
+        }
+      });
+
       /* автологин по сохранённому отпечатку */
       if (storedHash) {
         $panel.hidden = false;
@@ -334,6 +439,7 @@
         document.getElementById("logout-btn").addEventListener("click", logout);
         tryLogin(storedHash, true);
         loadCars();
+        loadConfig();
       }
     })();
   </script>
