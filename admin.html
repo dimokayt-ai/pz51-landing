@@ -68,6 +68,7 @@
     .car-row .badge-now { font-size: 12px; font-weight: 800; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.08); margin-left: 6px; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .hidden-tag { color: var(--muted); font-size: 12.5px; font-style: italic; }
+    .prev { width: 100%; max-height: 130px; object-fit: cover; border-radius: 10px; margin-top: 8px; border: 1px solid var(--border); display: block; }
     .foot { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 26px; }
     .foot a { color: var(--accent2); }
     a.back { display: inline-block; color: var(--accent2); text-decoration: none; font-size: 14px; margin-bottom: 10px; }
@@ -237,9 +238,27 @@
                 return "<option" + (!car.hidden && s === car.badge ? " selected" : "") + ">" + s + "</option>";
               }).join("")
             + "</select>"
+            + "<label>Фото (ссылка на картинку)</label>"
+            + "<input type='url' data-idx='" + idx + "' data-field='image' value='" + escAttr(car.image) + "' placeholder='https://…/фото.jpg'>"
+            + "<img class='prev' src='" + escAttr(car.image) + "' alt='превью' data-prev='" + idx + "'>"
+            + "<label>Характеристики (каждая с новой строки)</label>"
+            + "<textarea data-idx='" + idx + "' data-field='specs' rows='3'>" + escAttr(car.specs.join("\n")) + "</textarea>"
+            + "<label>Описание под ценой (необязательно)</label>"
+            + "<input type='text' data-idx='" + idx + "' data-field='note' value='" + escAttr(car.note || "") + "'>"
+            + "<label>Ссылка «Посмотреть в ВК» (необязательно)</label>"
+            + "<input type='url' data-idx='" + idx + "' data-field='vkUrl' value='" + escAttr(car.vkUrl || "") + "' placeholder='https://vk.ru/wall…'>"
             + "</div>";
         });
         $carsBox.innerHTML = html;
+
+        // живое превью фото при вставке ссылки
+        $carsBox.querySelectorAll("input[data-field='image']").forEach(function (inp) {
+          inp.addEventListener("input", function () {
+            var idx = inp.dataset.idx;
+            var prev = $carsBox.querySelector("img[data-prev='" + idx + "']");
+            if (prev) prev.src = inp.value.trim();
+          });
+        });
       }
 
       function escAttr(s) {
@@ -271,7 +290,12 @@
             } else {
               if (car.hidden || car.badge !== val) { car.hidden = false; car.badge = val; changed = true; }
             }
-          } else if (val !== car[field]) {
+          } else if (field === "specs") {
+            var specs = val.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+            if (JSON.stringify(specs) !== JSON.stringify(car.specs)) { car.specs = specs; changed = true; }
+          } else if (field === "image") {
+            if (val && val !== car.image) { car.image = val; changed = true; }
+          } else if (val !== (car[field] || "")) {
             if (field === "price" && !val) return;
             car[field] = val;
             changed = true;
