@@ -6,7 +6,7 @@
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js";
 
 const MODEL_URL = "models/car.glb";
-const PASS_DURATION = 3.2;   // секунд на проезд (чуть медленнее)
+const PASS_DURATION = 4.5;   // секунд на проезд (4–5 секунд, как просили)
 const REPEAT_EVERY = 30;     // секунд между проездами
 const ROAD_Z = -26;          // насколько глубоко в сцене
 const CAR_LENGTH = 7;        // длина машины в сценах сцены
@@ -235,13 +235,18 @@ if (scene) {
             if (w.userData.axleLocal) w.rotateOnAxis(w.userData.axleLocal, 0.38);
           });
 
-          /* дым от задних колёс в заносе */
+          /* дым от задних колёс в заносе (если колёса найдены), иначе — от задней части кузова */
           if (p > 0.18 && p < 0.88 && performance.now() - lastTireSmoke > 80) {
-            wheels.forEach(function (w) {
-              if (!w.userData.rear) return;
-              const wp = new THREE.Vector3(); w.getWorldPosition(wp);
-              spawnTireSmoke(wp);
-            });
+            const rearWheels = wheels.filter(function (w) { return w.userData.rear; });
+            if (rearWheels.length >= 1 && wheels.length >= 2) {
+              rearWheels.forEach(function (w) {
+                const wp = new THREE.Vector3(); w.getWorldPosition(wp);
+                spawnTireSmoke(wp);
+              });
+            } else {
+              spawnTireSmoke(new THREE.Vector3(car.position.x - halfLen * 0.7, 0.3, car.position.z - 1.2));
+              spawnTireSmoke(new THREE.Vector3(car.position.x - halfLen * 0.7, 0.3, car.position.z + 1.2));
+            }
             lastTireSmoke = performance.now();
           }
 
