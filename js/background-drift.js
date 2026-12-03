@@ -94,10 +94,12 @@ if (scene) {
     if (Math.abs(baseYaw) % (Math.PI * 2) < 1) spinAxis = "z";
 
     /* запасные колёса-диски, если в модели отдельные колёса не нашлись */
-    if (wheels.length === 0) {
+    if (wheels.length < 4) {
+      wheels.length = 0;
+      const groundLocal = 0.05 - car.position.y; // где земля в локальных координатах модели
       for (var wi = 0; wi < 4; wi++) {
         var pivot = new THREE.Object3D();
-        pivot.position.set(wi % 2 === 0 ? -0.92 : 0.92, 0.55, wi < 2 ? 2.1 : -2.1);
+        pivot.position.set(wi % 2 === 0 ? -0.92 : 0.92, groundLocal + 0.55, wi < 2 ? 2.1 : -2.1);
         pivot.rotation.y = Math.PI / 2;
         var disc = new THREE.Mesh(
           new THREE.CircleGeometry(0.58, 24),
