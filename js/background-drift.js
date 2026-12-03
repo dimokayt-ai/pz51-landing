@@ -72,6 +72,8 @@ if (scene) {
     scene.add(car);
 
     /* прогрев GPU: компилируем материалы и заливаем геометрию ДО показа — без пролага */
+    const t0 = performance.now();
+    let prewarmMs = 0, prewarmError = null;
     if (window.__pz51renderer && window.__pz51camera) {
       try {
         const savedScale = car.scale.clone();
@@ -85,13 +87,25 @@ if (scene) {
         car.scale.copy(savedScale);
         car.position.copy(savedPos);
         car.visible = false;
-      } catch (e) {}
+        prewarmMs = +(performance.now() - t0).toFixed(0);
+      } catch (e) {
+        prewarmError = String(e && e.message || e);
+      }
     }
 
     const halfLen = size2.x / 2;
     let passStart = null;
-    let nextPassAt = performance.now() + 600; // первый проезд почти сразу
+    let nextPassAt = performance.now() + 2400; // первый проезд — когда сайт уже открылся и устаканился
     let lastFire = 0;
+    window.__pz51drift = {
+      loaded: true,
+      repeat: REPEAT_EVERY,
+      timing: {
+        prepareMs: +(performance.now() - t0).toFixed(0),
+        prewarmMs: prewarmMs,
+        prewarmError: prewarmError
+      }
+    };
 
     function spawnFire(x) {
       const f = firePool.find(function (f) { return !f.userData.alive; }) || firePool[0];
@@ -120,7 +134,7 @@ if (scene) {
         } else {
           car.visible = true;
           const p = t / PASS_DURATION;
-          car.position.x = -45 + p * 90;
+          car.position.x = -70 + p * 140; // заезжает из-за кадра — появления нет
           if (performance.now() - lastFire > 40) {
             spawnFire(car.position.x - halfLen);
             if (Math.random() < 0.6) spawnFire(car.position.x - halfLen - 0.4);
@@ -142,7 +156,6 @@ if (scene) {
       });
     }
     requestAnimationFrame(tick);
-    window.__pz51drift = { loaded: true, repeat: REPEAT_EVERY };
   }, function (xhr) {
     if (xhr.lengthComputable) {
       window.__pz51_loadProgress = Math.min(99, Math.round(xhr.loaded / xhr.total * 100));
