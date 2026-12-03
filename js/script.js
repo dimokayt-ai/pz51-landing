@@ -4,17 +4,10 @@
    ============================================================ */
 
 /* ------------------------------------------------------------
-   НАСТРОЙКА УВЕДОМЛЕНИЙ (заполнить перед публикацией!)
-   1. Создайте бота у @BotFather в Telegram → получите ТОКЕН
-   2. Напишите созданному боту любое сообщение (кнопка Start)
-   3. Откройте в браузере: https://api.telegram.org/bot<ТОКЕН>/getUpdates
-      и найдите в ответе "chat":{"id":123456789} — это CHAT_ID
-   4. Впишите оба значения ниже и сохраните файл
+   Заявки уходят через защищённый прокси (Cloudflare Worker).
+   Ключи бота хранятся в секретах воркера — в коде сайта их нет.
    ------------------------------------------------------------ */
-const TELEGRAM = {
-  botToken: "", // пример: "123456789:AAHbEjZ..."
-  chatId: ""    // пример: "123456789"
-};
+const LEAD_ENDPOINT = "https://pz51-bot.dimokayt.workers.dev/";
 
 /* ---------- Год в футере ---------- */
 document.getElementById("year").textContent = new Date().getFullYear();
@@ -206,33 +199,16 @@ form.addEventListener("submit", async (e) => {
   setLoading(true);
 
   try {
-    if (!TELEGRAM.botToken || !TELEGRAM.chatId) {
-      throw { notConfigured: true };
-    }
-
-    const text =
-      "🚗 <b>Новая заявка с сайта PZ51</b>\n\n" +
-      `👤 Имя: <b>${escapeHtml(data.name)}</b>\n` +
-      `📱 Телефон: <b>${escapeHtml(data.phone)}</b>\n` +
-      `🔎 Запрос: ${escapeHtml(data.query)}\n` +
-      `🕓 ${escapeHtml(data.date)}\n` +
-      `🔗 ${escapeHtml(data.page)}`;
-
-    const res = await fetch(`https://api.telegram.org/bot${TELEGRAM.botToken}/sendMessage`, {
+    const res = await fetch(LEAD_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: TELEGRAM.chatId,
-        text,
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-      }),
+      body: JSON.stringify({ type: "lead", ...data }),
     });
 
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.ok) {
-      console.error("Telegram API error:", json);
-      throw new Error("telegram");
+      console.error("Lead error:", json);
+      throw new Error("send");
     }
 
     successBox.hidden = false;
@@ -240,15 +216,8 @@ form.addEventListener("submit", async (e) => {
   } catch (err) {
     const titleEl = errorBox.querySelector("strong");
     const textEl = errorBox.querySelector("p");
-    if (err && err.notConfigured) {
-      titleEl.textContent = "Уведомления ещё не настроены";
-      textEl.textContent =
-        "Заявка не отправлена: в файле js/script.js нужно вписать токен бота и chat_id (инструкция в README.md). А пока свяжитесь с нами напрямую:";
-      console.warn("TELEGRAM.botToken и TELEGRAM.chatId не заполнены в js/script.js");
-    } else {
-      titleEl.textContent = "Не получилось отправить заявку";
-      textEl.textContent = "Проверьте интернет и попробуйте ещё раз, или напишите нам напрямую:";
-    }
+    titleEl.textContent = "Не получилось отправить заявку";
+    textEl.textContent = "Проверьте интернет и попробуйте ещё раз, или напишите нам напрямую:";
     errorBox.hidden = false;
   } finally {
     setLoading(false);

@@ -52,7 +52,6 @@
       margin-top: 16px;
     }
     .btn[disabled] { opacity: .6; }
-    .btn.ghost { background: rgba(255,255,255,.06); border: 1px solid var(--border2); }
     .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
     .hint a { color: var(--accent2); }
     .msg { border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-top: 14px; display: none; }
@@ -86,10 +85,10 @@
     <!-- ==================== ВХОД ==================== -->
     <section class="card" id="gate">
       <h2>Вход</h2>
-      <label for="token">Ключ доступа</label>
-      <input type="password" id="token" placeholder="Вставьте ключ, который прислал Кирилл" autocomplete="off">
+      <label for="key-input">Ключ-фраза</label>
+      <input type="password" id="key-input" placeholder="Вставьте ключ, который прислал Кирилл" autocomplete="off">
       <button class="btn" id="login-btn">Войти</button>
-      <p class="hint">Ключ хранится только на вашем устройстве и даёт доступ лишь к ценам и статусам этого сайта.</p>
+      <p class="hint">Ключ хранится только на вашем устройстве. Внутрь сайта ключ не попадает — проверяется только его отпечаток.</p>
       <div class="msg err" id="gate-err"></div>
     </section>
 
@@ -98,12 +97,12 @@
       <details class="guide" open>
         <summary>📘 Как пользоваться (туториал)</summary>
         <ol>
-          <li><b>Вход один раз.</b> Вставьте ключ на этой странице — телефон запомнит его, каждый раз вводить не нужно.</li>
-          <li><b>Меняете цену</b> — впишите новую цифру в поле «Цена» у нужной машины. Пишите с пробелами: <b>2 750 000 ₽</b>.</li>
-          <li><b>Ставите статус</b> — выберите в списке: «В наличии в Китае», <b>«В пути»</b> (синий бейдж), «Привезён клиенту» или «Продан».</li>
-          <li><b>«Скрыть с сайта»</b> — машина полностью пропадёт с лендинга (например, если продана и пост удалён).</li>
-          <li><b>Нажмите «Сохранить»</b> внизу — всё сразу уедет на сайт.</li>
-          <li><b>Через 1–2 минуты</b> откройте сайт и обновите страницу — изменения уже там. Можно проверять и хвастаться 🙂</li>
+          <li><b>Вход один раз.</b> Вставьте ключ-фразу — телефон запомнит её сам.</li>
+          <li><b>Меняете цену</b> — впишите новую цифру в поле «Цена». С пробелами: <b>2 750 000 ₽</b>.</li>
+          <li><b>Ставите статус</b> — выберите: «В наличии в Китае», <b>«В пути»</b> (синий бейдж), «Привезён клиенту» или «Продан».</li>
+          <li><b>«Скрыть с сайта»</b> — машина полностью пропадёт с лендинга.</li>
+          <li><b>Нажмите «Сохранить»</b> внизу — всё уедет на сайт.</li>
+          <li><b>Через 1–2 минуты</b> обновите страницу сайта — изменения уже там.</li>
         </ol>
       </details>
 
@@ -119,23 +118,22 @@
 
     <p class="foot">
       Сайт: <a href="https://dimokayt-ai.github.io/pz51-landing/">dimokayt-ai.github.io/pz51-landing</a><br>
-      Админка работает через GitHub — изменения публикуются автоматически.
+      Ключ проверяется по отпечатку — сам ключ нигде на сайте не хранится.
     </p>
   </div>
 
   <script>
     (function () {
       "use strict";
-      var REPO = { owner: "dimokayt-ai", repo: "pz51-landing", branch: "main", path: "js/cars-data.js" };
-      var STATUSES = ["Привезён клиенту", "В наличии в Китае", "В пути", "Продан", "Скрыть с сайта"];
-      var KEY = "pz51_admin_token";
+      var API = "https://pz51-bot.dimokayt.workers.dev/";
+      var KEY_STORAGE = "pz51_admin_hash";
 
-      var token = localStorage.getItem(KEY) || "";
-      var cars = null, fileSha = null;
+      var storedHash = localStorage.getItem(KEY_STORAGE) || "";
+      var cars = null;
 
       var $gate = document.getElementById("gate");
       var $panel = document.getElementById("panel");
-      var $token = document.getElementById("token");
+      var $keyInput = document.getElementById("key-input");
       var $who = document.getElementById("who");
       var $gateErr = document.getElementById("gate-err");
       var $carsBox = document.getElementById("cars");
@@ -143,81 +141,76 @@
       var $saveErr = document.getElementById("save-err");
       var $saveBtn = document.getElementById("save-btn");
 
-      function api(path, opts) {
-        opts = opts || {};
-        opts.headers = Object.assign({
-          "Authorization": "Bearer " + token,
-          "Accept": "application/vnd.github+json"
-        }, opts.headers || {});
-        return fetch("https://api.github.com" + path, opts);
+      async function sha256Hex(text) {
+        const bytes = new TextEncoder().encode(text);
+        const buf = await crypto.subtle.digest("SHA-256", bytes);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
       }
 
-      function showErr(el, text) {
-        el.textContent = text;
-        el.className = "msg err";
-      }
-
-      /* ---------- вход ---------- */
-      function tryLogin(existing) {
-        if (!token) {
-          showErr($gateErr, "Вставьте ключ доступа.");
-          return;
-        }
-        $gateErr.className = "msg";
-        api("/user").then(function (r) {
-          if (r.status === 401) throw new Error("Ключ не подошёл или устарел. Запросите новый у Кирилла.");
-          if (!r.ok) throw new Error("GitHub ответил ошибкой " + r.status);
-          return r.json();
-        }).then(function (user) {
-          localStorage.setItem(KEY, token);
-          $panel.hidden = false;
-          $gate.hidden = true;
-          $who.innerHTML = "Вы вошли как <b>" + (user.login || "админ") + "</b><button id='logout-btn'>Выйти</button>";
-          document.getElementById("logout-btn").addEventListener("click", logout);
-          loadCars();
-        }).catch(function (e) {
-          if (!existing) localStorage.removeItem(KEY);
-          showErr($gateErr, e.message || "Не удалось войти.");
+      async function apiCall(payload) {
+        return fetch(API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
         });
       }
 
+      function showErr(el, text) { el.textContent = text; el.className = "msg err"; }
+
+      /* ---------- вход ---------- */
+      async function tryLogin(hash, silent) {
+        $gateErr.className = "msg";
+        try {
+          const r = await apiCall({ type: "admin-login", hash: hash });
+          if (r.status === 200) {
+            localStorage.setItem(KEY_STORAGE, hash);
+            $panel.hidden = false;
+            $gate.hidden = true;
+            $who.innerHTML = "Вы вошли<span id='logout-btn'> · Выйти</span>";
+            document.getElementById("logout-btn").addEventListener("click", logout);
+            loadCars();
+          } else {
+            throw new Error(silent ? "" : "Ключ не подошёл. Проверьте или запросите новый у Кирилла.");
+          }
+        } catch (e) {
+          if (e.message) showErr($gateErr, e.message);
+          localStorage.removeItem(KEY_STORAGE);
+        }
+      }
+
       function logout() {
-        localStorage.removeItem(KEY);
+        localStorage.removeItem(KEY_STORAGE);
         location.reload();
       }
 
-      document.getElementById("login-btn").addEventListener("click", function () {
-        token = $token.value.trim();
-        tryLogin(false);
+      document.getElementById("login-btn").addEventListener("click", async function () {
+        const val = $keyInput.value.trim();
+        if (!val) { showErr($gateErr, "Вставьте ключ-фразу."); return; }
+        const hash = await sha256Hex(val);
+        tryLogin(hash, false);
       });
-      $token.addEventListener("keydown", function (e) { if (e.key === "Enter") { token = $token.value.trim(); tryLogin(false); } });
+      $keyInput.addEventListener("keydown", async function (e) {
+        if (e.key === "Enter") {
+          const val = $keyInput.value.trim();
+          if (val) { const hash = await sha256Hex(val); tryLogin(hash, false); }
+        }
+      });
 
       /* ---------- загрузка данных ---------- */
-      function loadCars() {
+      async function loadCars() {
         $carsBox.innerHTML = "<p class='hint'>Загружаю…</p>";
-        api("/repos/" + REPO.owner + "/" + REPO.repo + "/contents/" + REPO.path + "?ref=" + REPO.branch)
-          .then(function (r) {
-            if (r.status === 401) throw new Error("Ключ больше не действует. Выйдите и войдите заново с новым ключом.");
-            if (!r.ok) throw new Error("Не удалось прочитать данные (ошибка " + r.status + ").");
-            return r.json();
-          })
-          .then(function (file) {
-            fileSha = file.sha;
-            var text = decodeBase64Utf8(file.content);
-            var start = text.indexOf("[");
-            var end = text.lastIndexOf("]");
-            if (start < 0 || end < 0) throw new Error("Файл данных повреждён — сообщите Кириллу.");
-            cars = JSON.parse(text.slice(start, end + 1));
-            renderEditor();
-          })
-          .catch(function (e) { $carsBox.innerHTML = ""; showErr($saveErr, e.message); });
-      }
-
-      function decodeBase64Utf8(b64) {
-        var bin = atob(b64.replace(/\s/g, ""));
-        var bytes = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        return new TextDecoder("utf-8").decode(bytes);
+        try {
+          const res = await fetch("js/cars-data.js");
+          if (!res.ok) throw new Error("Не удалось прочитать данные.");
+          const text = await res.text();
+          const start = text.indexOf("[");
+          const end = text.lastIndexOf("]");
+          cars = JSON.parse(text.slice(start, end + 1));
+          renderEditor();
+        } catch (e) {
+          $carsBox.innerHTML = "";
+          showErr($saveErr, e.message || "Ошибка загрузки данных.");
+        }
       }
 
       /* ---------- редактор ---------- */
@@ -236,7 +229,7 @@
             + "<label>Статус</label>"
             + "<select data-idx='" + idx + "' data-field='status'>"
             + (car.hidden ? "<option selected>Скрыть с сайта</option>" : "")
-            + STATUSES.filter(function (s) { return car.hidden || s !== "Скрыть с сайта"; }).map(function (s) {
+            + ["Привезён клиенту", "В наличии в Китае", "В пути", "Продан"].filter(function (s) { return car.hidden || s !== "Скрыть с сайта"; }).map(function (s) {
                 return "<option" + (!car.hidden && s === car.badge ? " selected" : "") + ">" + s + "</option>";
               }).join("")
             + "</select>"
@@ -249,8 +242,8 @@
         return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
       }
 
-      $carsBox.addEventListener("input", function () { markDirty(); });
-      $carsBox.addEventListener("change", function () { markDirty(); });
+      $carsBox.addEventListener("input", markDirty);
+      $carsBox.addEventListener("change", markDirty);
 
       function markDirty() {
         $saveBtn.textContent = "💾 Сохранить изменения (есть несохранённые)";
@@ -259,7 +252,7 @@
       }
 
       /* ---------- сохранение ---------- */
-      $saveBtn.addEventListener("click", function () {
+      $saveBtn.addEventListener("click", async function () {
         $saveErr.className = "msg";
         $saveOk.className = "msg";
 
@@ -275,58 +268,43 @@
               if (car.hidden || car.badge !== val) { car.hidden = false; car.badge = val; changed = true; }
             }
           } else if (val !== car[field]) {
-            if (field === "price" && !val) return; // пустую цену не сохраняем
+            if (field === "price" && !val) return;
             car[field] = val;
             changed = true;
           }
         });
 
-        if (!changed) {
-          showErr($saveErr, "Изменений нет — сохранять нечего.");
-          return;
-        }
-
-        var newText = "/* ============================================================\n"
-          + "   PZ51 — данные об автомобилях\n"
-          + "   ЭТОТ ФАЙЛ РЕДАКТИРУЕТСЯ ЧЕРЕЗ АДМИНКУ (admin.html).\n"
-          + "   ============================================================ */\n"
-          + "window.PZ51_CARS = " + JSON.stringify(cars, null, 2) + ";\n";
+        if (!changed) { showErr($saveErr, "Изменений нет — сохранять нечего."); return; }
 
         $saveBtn.disabled = true;
         $saveBtn.textContent = "Сохраняю…";
 
-        api("/repos/" + REPO.owner + "/" + REPO.repo + "/contents/" + REPO.path, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: "Админка: обновление цен и статусов авто",
-            content: btoa(unescape(encodeURIComponent(newText))),
-            branch: REPO.branch,
-            sha: fileSha
-          })
-        }).then(function (r) {
-          if (r.status === 401 || r.status === 403) throw new Error("Ключ не даёт права на сохранение. Запросите новый ключ у Кирилла.");
-          if (r.status === 409) throw new Error("Данные уже менялись — обновите страницу и повторите.");
-          if (!r.ok) throw new Error("Ошибка сохранения (" + r.status + "). Попробуйте ещё раз.");
-          return r.json();
-        }).then(function () {
-          fileSha = null;
+        try {
+          const r = await apiCall({ type: "save-cars", hash: storedHash, cars: cars });
+          const json = await r.json().catch(() => ({}));
+          if (!r.ok || !json.ok) {
+            throw new Error(r.status === 403 ? "Ключ не подошёл для сохранения." : (json.error || "Ошибка сохранения (" + r.status + ")."));
+          }
           $saveOk.textContent = "Готово! Изменения едут на сайт — через 1–2 минуты обновите страницу сайта.";
           $saveOk.className = "msg ok";
           $saveBtn.textContent = "💾 Сохранить изменения";
           loadCars();
-        }).catch(function (e) {
+        } catch (e) {
           showErr($saveErr, e.message || "Не удалось сохранить.");
           $saveBtn.textContent = "💾 Сохранить изменения";
-        }).finally(function () {
+        } finally {
           $saveBtn.disabled = false;
-        });
+        }
       });
 
-      /* автологин, если ключ сохранён */
-      if (token) {
-        $token.value = "••••••••••••••••";
-        tryLogin(true);
+      /* автологин по сохранённому отпечатку */
+      if (storedHash) {
+        $panel.hidden = false;
+        $gate.hidden = true;
+        $who.innerHTML = "Вы вошли<span id='logout-btn'> · Выйти</span>";
+        document.getElementById("logout-btn").addEventListener("click", logout);
+        tryLogin(storedHash, true);
+        loadCars();
       }
     })();
   </script>
