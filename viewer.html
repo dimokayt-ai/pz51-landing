@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Просмотр GLB — диагностика</title>
+  <style>
+    body { margin: 0; background: #224466; font-family: monospace; color: #fff; overflow: hidden; }
+    canvas { display: block; }
+    #log { position: fixed; top: 8px; left: 8px; right: 8px; background: rgba(0,0,0,.75); padding: 8px; font-size: 12px; white-space: pre-wrap; max-height: 60vh; overflow: auto; z-index: 10; }
+  </style>
+  <script type="importmap">
+  { "imports": { "three": "./js/vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <div id="log">init…</div>
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "./js/vendor/GLTFLoader.js";
+
+    const log = document.getElementById("log");
+    const lines = [];
+    function L(t) { lines.push(t); log.textContent = lines.join("\n"); }
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x224466); // яркий фон — видно чёрные силуэты
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 2, 8);
+    camera.lookAt(0, 0.5, 0);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+    const d = new THREE.DirectionalLight(0xffffff, 2);
+    d.position.set(5, 10, 7);
+    scene.add(d);
+    const d2 = new THREE.DirectionalLight(0xff8844, 1.5);
+    d2.position.set(-6, 4, -5);
+    scene.add(d2);
+
+    let car = null;
+    new GLTFLoader().load("./models/car.glb", function (gltf) {
+      car = gltf.scene;
+      scene.add(car);
+      L("GLB загружен, объектов: " + countObjects(car));
+
+      const box = new THREE.Box3().setFromObject(car);
+      const size = new THREE.Vector3(); box.getSize(size);
+      L("габариты: X=" + size.x.toFixed(2) + " Y=" + size.y.toFixed(2) + " Z=" + size.z.toFixed(2));
+
+      // материалы
+      const mats = {};
+      car.traverse(o => {
+        if (o.isMesh) {
+          const m = o.material;
+          const type = Array.isArray(m) ? m.map(x => x.type).join("+") : m.type;
+          mats[type] = (mats[type] || 0) + 1;
+        }
+      });
+      L("материалы: " + JSON.stringify(mats));
+
+      // нормализация и подставляем на видное место
+      const longest = Math.max(size.x, size.y, size.z);
+      car.scale.setScalar(7 / longest);
+      car.updateMatrixWorld(true);
+      const box2 = new THREE.Box3().setFromObject(car);
+      const c2 = new THREE.Vector3(); box2.getCenter(c2);
+      car.position.x -= c2.x; car.position.z -= c2.z;
+      car.position.y -= box2.min.y;
+      car.rotation.y = -Math.PI / 4;
+      L("модель выставлена по центру — смотри экран");
+    }, function (xhr) {
+      if (xhr.lengthComputable) L("загрузка: " + Math.round(xhr.loaded / xhr.total * 100) + "%");
+    }, function (e) {
+      L("ОШИБКА загрузки: " + e);
+    });
+
+    function countObjects(o) {
+      let n = 0;
+      o.traverse(x => { if (x.isMesh) n++; });
+      return n;
+    }
+
+    function tick() {
+      requestAnimationFrame(tick);
+      if (car) car.rotation.y += 0.002; // медленно вращаем — видно со всех сторон
+      renderer.render(scene, camera);
+    }
+    tick();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
