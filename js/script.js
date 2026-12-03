@@ -311,7 +311,7 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-/* ---------- Экран загрузки: кружок обводится по мере загрузки ---------- */
+/* ---------- Экран загрузки: обводится по прогрессу; при повторном визите скрыт ---------- */
 (function () {
   const overlay = document.getElementById("site-loader");
   if (!overlay) return;
@@ -319,8 +319,14 @@ function escapeHtml(str) {
   const txt = document.getElementById("site-loader-text");
   const C = 2 * Math.PI * 21; // длина окружности
 
+  const skipped = overlay.dataset.skip === "1"; // всё уже в кэше — без лоадера
+  if (skipped) overlay.style.display = "none";
+
   function setRing(k) {
     if (ring) ring.setAttribute("stroke-dasharray", (C * k).toFixed(1) + " " + C.toFixed(1));
+  }
+  function isAllDone() {
+    return window.__pz51drift && (window.__pz51drift.loaded || window.__pz51drift.error) && window.__pz51bg3dReady === true;
   }
   function hideLoader() {
     setRing(1);
@@ -329,24 +335,35 @@ function escapeHtml(str) {
   }
 
   window.addEventListener("load", function () {
+    const started = Date.now();
+    let restored = false; // если кэша не оказалось — лоадер показываем через 1.5 сек
+
     const timer = setInterval(function () {
       const modelDone = window.__pz51drift && (window.__pz51drift.loaded || window.__pz51drift.error);
       const sceneReady = window.__pz51bg3dReady === true;
       const p = window.__pz51_loadProgress || 0;
 
-      let k = 0.22 + (p / 100) * 0.7;   // 22% — библиотеки, до 92% — модель
-      let status = "Загрузка библиотек…";
-      if (window.__pz51_loadProgress !== undefined) status = "Загружаем 3D-модель… " + p + "%";
-      if (modelDone && sceneReady) { k = 1; status = "Почти готово…"; }
+      if (skipped) {
+        if (isAllDone()) { clearInterval(timer); return; }             // кэш сработал — так и остаёмся скрытыми
+        if (Date.now() - started > 1500) { restored = true; overlay.style.display = "flex"; } // кэша нет — показываем
+      }
 
-      setRing(Math.min(k, 1));
-      if (txt) txt.textContent = status;
+      if (restored || !skipped) {
+        let k = 0.22 + (p / 100) * 0.7;
+        let status = "Загрузка библиотек…";
+        if (window.__pz51_loadProgress !== undefined) status = "Загружаем 3D-модель… " + p + "%";
+        if (modelDone && sceneReady) { k = 1; status = "Почти готово…"; }
 
-      if (k >= 1) {
-        clearInterval(timer);
-        setTimeout(hideLoader, 450);
+        setRing(Math.min(k, 1));
+        if (txt) txt.textContent = status;
+
+        if (k >= 1) {
+          clearInterval(timer);
+          setTimeout(hideLoader, 450);
+        }
       }
     }, 180);
+
     // страховка: экран не держим дольше 30 секунд
     setTimeout(function () {
       clearInterval(timer);

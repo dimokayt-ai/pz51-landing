@@ -71,6 +71,9 @@ if (scene) {
     car.position.y -= box2.min.y - 0.05; // колёса на дорогу
     scene.add(car);
 
+    /* запоминаем: всё загрузилось — при следующем визите лоадер не показываем */
+    try { localStorage.setItem("pz51_all_loaded", String(Date.now())); } catch (e) {}
+
     /* прогрев GPU: компилируем материалы и заливаем геометрию ДО показа — без пролага */
     const t0 = performance.now();
     let prewarmMs = 0, prewarmError = null;

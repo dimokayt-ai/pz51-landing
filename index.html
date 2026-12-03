@@ -35,6 +35,16 @@
     <div style="font-family:system-ui;color:#eef1f8;font-weight:800;font-size:16px;letter-spacing:.05em">PZ51 · АВТО ИЗ КИТАЯ</div>
     <div id="site-loader-text" style="font-family:system-ui;color:#98a2b8;font-size:13px">Загрузка библиотек…</div>
   </div>
+  <script>
+    /* если всё уже грузилось недавно (в кэше) — лоадер не показываем вовсе */
+    try {
+      const t = parseInt(localStorage.getItem("pz51_all_loaded") || "0", 10);
+      if (t && Date.now() - t < 86400000) {
+        const el = document.getElementById("site-loader");
+        if (el) { el.dataset.skip = "1"; el.style.display = "none"; }
+      }
+    } catch (e) {}
+  </script>
 
 <!-- ==================== ШАПКА ==================== -->
 <header class="header" id="header">
@@ -493,12 +503,12 @@
 
 <script src="js/cars-data.js?v=13"></script>
 <script src="js/site-config.js?v=13"></script>
-<script src="js/script.js?v=13"></script>
+<script src="js/script.js?v=14"></script>
 <script src="js/vendor/three.min.js" defer></script>
 <script src="js/background3d.js?v=13" defer></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js" } }
 </script>
-<script type="module" src="js/background-drift.js?v=14"></script>
+<script type="module" src="js/background-drift.js?v=15"></script>
 </body>
 </html>
