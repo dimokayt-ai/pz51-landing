@@ -52,6 +52,7 @@ if (scene) {
 
   const loader = new GLTFLoader();
   loader.load(MODEL_URL, function (gltf) {
+    window.__pz51_loadProgress = 100;
     const car = gltf.scene;
 
     /* нормализация: длиннейшая ось -> X (направление движения), размер 7 */
@@ -60,6 +61,7 @@ if (scene) {
     const longest = Math.max(size.x, size.y, size.z);
     car.scale.setScalar(CAR_LENGTH / longest);
     if (size.z >= size.x && size.z >= size.y) car.rotation.y = Math.PI / 2;
+    car.rotation.y += Math.PI; // модель смотрела носом назад — разворачиваем по ходу движения
     car.updateMatrixWorld(true);
     const box2 = new THREE.Box3().setFromObject(car);
     const size2 = new THREE.Vector3(); box2.getSize(size2);
@@ -125,7 +127,11 @@ if (scene) {
     }
     requestAnimationFrame(tick);
     window.__pz51drift = { loaded: true, repeat: REPEAT_EVERY };
-  }, undefined, function (err) {
+  }, function (xhr) {
+    if (xhr.lengthComputable) {
+      window.__pz51_loadProgress = Math.min(99, Math.round(xhr.loaded / xhr.total * 100));
+    }
+  }, function (err) {
     console.error("drift car load error", err);
     window.__pz51drift = { loaded: false, error: String(err) };
   });

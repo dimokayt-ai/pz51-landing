@@ -311,6 +311,39 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+/* ---------- Экран загрузки: прячем, когда модель и библиотеки готовы ---------- */
+(function () {
+  const overlay = document.getElementById("site-loader");
+  if (!overlay) return;
+  const bar = document.getElementById("site-loader-bar");
+  const txt = document.getElementById("site-loader-text");
+  const started = Date.now();
+
+  function hideLoader() {
+    overlay.style.opacity = "0";
+    setTimeout(function () { if (overlay.parentNode) overlay.remove(); }, 500);
+  }
+
+  window.addEventListener("load", function () {
+    const timer = setInterval(function () {
+      const p = window.__pz51_loadProgress || 0;
+      const modelDone = window.__pz51drift && (window.__pz51drift.loaded || window.__pz51drift.error);
+      const elapsed = Date.now() - started;
+      if (bar) bar.style.width = (modelDone ? 100 : Math.max(12, Math.min(92, 10 + p * 0.82))) + "%";
+      if (txt) txt.textContent = modelDone ? "Почти готово…" : "Загружаем 3D-модель… " + p + "%";
+      if (modelDone && elapsed > 700) {
+        clearInterval(timer);
+        hideLoader();
+      }
+    }, 130);
+    // страховка: экран не держим дольше 25 секунд
+    setTimeout(function () {
+      clearInterval(timer);
+      hideLoader();
+    }, 25000);
+  });
+})();
+
 /* ---------- 3D-эффекты: курсор для заголовка и наклон кнопок ---------- */
 var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

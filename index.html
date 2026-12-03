@@ -17,6 +17,16 @@
 </head>
 <body>
 
+  <!-- ==================== ЭКРАН ЗАГРУЗКИ ==================== -->
+  <div id="site-loader" style="position:fixed;inset:0;z-index:9999;background:#0b0e15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .45s ease">
+    <img src="images/avatar.jpg" alt="" style="width:76px;height:76px;border-radius:18px;border:1px solid rgba(255,255,255,.14)">
+    <div style="font-family:system-ui;color:#eef1f8;font-weight:800;font-size:20px;letter-spacing:.04em">PZ51 · АВТО ИЗ КИТАЯ</div>
+    <div style="width:min(320px,70vw);height:6px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden">
+      <div id="site-loader-bar" style="width:12%;height:100%;border-radius:999px;background:linear-gradient(90deg,#e8352e,#ff6b4a);transition:width .3s ease"></div>
+    </div>
+    <div id="site-loader-text" style="font-family:system-ui;color:#98a2b8;font-size:13.5px">Загружаем 3D-модель и библиотеки…</div>
+  </div>
+
 <!-- ==================== ШАПКА ==================== -->
 <header class="header" id="header">
   <div class="container header__inner">
@@ -472,11 +482,11 @@
   </div>
 </footer>
 
-<script src="js/cars-data.js?v=10"></script>
-<script src="js/site-config.js?v=10"></script>
-<script src="js/script.js?v=10"></script>
+<script src="js/cars-data.js?v=11"></script>
+<script src="js/site-config.js?v=11"></script>
+<script src="js/script.js?v=11"></script>
 <script src="js/vendor/three.min.js" defer></script>
-<script src="js/background3d.js?v=10" defer></script>
+<script src="js/background3d.js?v=11" defer></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js" } }
 </script>
