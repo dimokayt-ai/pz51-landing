@@ -103,7 +103,7 @@
           <img src="images/bmw-1.jpg" alt="BMW X1 2022 из Китая — доставлен клиенту в Полярные Зори" width="640" height="480" loading="eager">
           <figcaption class="hero__tag">
             <span class="hero__tag-title">BMW X1 (LWB) 2022</span>
-            <span class="hero__tag-sub">2 800 000 ₽ под ключ — уже у владельца в Полярных Зорях</span>
+            <span class="hero__tag-sub">2 750 000 ₽ под ключ — уже у владельца в Полярных Зорях</span>
           </figcaption>
         </figure>
         <div class="hero__float">
@@ -282,66 +282,8 @@
         </p>
       </div>
 
-      <div class="cars">
-        <article class="car-card reveal">
-          <div class="car-card__media">
-            <img src="images/bmw-1.jpg" alt="Белый BMW X1 2022 из Китая" width="640" height="480">
-            <span class="car-card__badge">Привезён клиенту</span>
-          </div>
-          <div class="car-card__body">
-            <div class="car-card__head">
-              <h3>BMW X1 (LWB) 2022</h3>
-              <span class="car-card__price">2 800 000 ₽ <small>под ключ</small></span>
-            </div>
-            <ul class="car-card__specs" role="list">
-              <li>Пробег: 12 000 км — подтверждён одометром</li>
-              <li>Официальная сборка BMW Brilliance, удлинённая версия</li>
-              <li>Доставлен в Полярные Зори, сделка по договору</li>
-            </ul>
-            <p class="car-card__note">Цена и состояние реальной сделки из нашего сообщества.</p>
-            <a href="#lead" class="btn btn--outline car-card__cta" data-car="BMW X1 (LWB) 2022">Узнать подробности</a>
-          </div>
-        </article>
-
-        <article class="car-card reveal">
-          <div class="car-card__media">
-            <img src="images/mazda-1.jpg" alt="Синяя Mazda CX-5 2024 из Китая" width="640" height="480">
-            <span class="car-card__badge car-card__badge--green">В наличии в Китае</span>
-          </div>
-          <div class="car-card__body">
-            <div class="car-card__head">
-              <h3>Mazda CX-5 2024</h3>
-              <span class="car-card__price">2 700 000 ₽ <small>под ключ</small></span>
-            </div>
-            <ul class="car-card__specs" role="list">
-              <li>Пробег: 32 421 км · 2.0 л · передний привод</li>
-              <li>100% заводское ЛКП, страховка до июля 2027</li>
-              <li>Кожа, подогрев сидений, камера, климат</li>
-            </ul>
-            <p class="car-card__note">Свежий год, минимальный пробег — отличный вариант для семьи.</p>
-            <a href="#lead" class="btn btn--outline car-card__cta" data-car="Mazda CX-5 2024">Узнать подробности</a>
-          </div>
-        </article>
-
-        <article class="car-card reveal">
-          <div class="car-card__media">
-            <img src="images/rav4-1.jpg" alt="Белый Toyota RAV4 2024 из Китая, полный привод" width="640" height="480">
-            <span class="car-card__badge car-card__badge--green">В наличии в Китае</span>
-          </div>
-          <div class="car-card__body">
-            <div class="car-card__head">
-              <h3>Toyota RAV4 2024 AWD</h3>
-              <span class="car-card__price">3 900 000 ₽ <small>фикс.</small></span>
-            </div>
-            <ul class="car-card__specs" role="list">
-              <li>Пробег: до 18 868 км · 171 л.с. · полный привод</li>
-              <li>В салонах Мурманска — от 4 500 000 ₽</li>
-              <li>Экономия более 600 000 ₽ под ключ</li>
-            </ul>
-            <p class="car-card__note">Проверена толщиномером, без подкрасов. Полный пакет документов.</p>
-            <a href="#lead" class="btn btn--outline car-card__cta" data-car="Toyota RAV4 2024 AWD">Узнать подробности</a>
-          </div>
-        </article>
+      <div class="cars" id="cars-list">
+        <!-- карточки машин рендерятся из js/cars-data.js (управляются в admin.html) -->
       </div>
 
       <p class="cars__note reveal">
@@ -378,7 +320,7 @@
 
           <div class="field">
             <label for="f-query">Что ищете?</label>
-            <textarea id="f-query" name="query" rows="3" placeholder="Марка, модель, год, бюджет — например: кроссовер до 3 млн ₽"></textarea>
+            <textarea id="f-query" name="query" rows="3" placeholder="Марка, модель, год, бюджет, желаемый пробег, комплектация и город доставки — например: кроссовер до 3 млн ₽, до 30 тыс. км, Полярные Зори"></textarea>
           </div>
 
           <!-- honeypot против спама: скрытое поле, люди его не видят -->
@@ -530,6 +472,7 @@
   </div>
 </footer>
 
+<script src="js/cars-data.js"></script>
 <script src="js/script.js"></script>
 <script src="js/vendor/three.min.js" defer></script>
 <script src="js/background3d.js" defer></script>

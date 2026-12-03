@@ -19,6 +19,44 @@ const TELEGRAM = {
 /* ---------- Год в футере ---------- */
 document.getElementById("year").textContent = new Date().getFullYear();
 
+/* ---------- Карточки авто рендерятся из js/cars-data.js ---------- */
+function renderCars() {
+  var list = document.getElementById("cars-list");
+  if (!list || !window.PZ51_CARS) return;
+
+  var badgeClass = {
+    "В наличии в Китае": " car-card__badge--green",
+    "В пути": " car-card__badge--blue"
+  };
+
+  var html = "";
+  window.PZ51_CARS.forEach(function (car) {
+    if (car.hidden) return;
+    var vk = car.vkUrl
+      ? '<a class="btn btn--outline btn--sm car-card__vk" href="' + car.vkUrl + '" target="_blank" rel="noopener">' +
+        (car.vkLabel || "Посмотреть в ВК") + '</a>'
+      : "";
+    html += '<article class="car-card reveal">'
+      + '<div class="car-card__media">'
+      + '<img src="' + car.image + '" alt="' + car.alt + '" width="640" height="480">'
+      + '<span class="car-card__badge' + (badgeClass[car.badge] || "") + '">' + car.badge + '</span>'
+      + '</div>'
+      + '<div class="car-card__body">'
+      + '<div class="car-card__head"><h3>' + car.title + '</h3>'
+      + '<span class="car-card__price">' + car.price + ' <small>' + (car.priceNote || "") + '</small></span></div>'
+      + '<ul class="car-card__specs" role="list">'
+      + car.specs.map(function (s) { return "<li>" + s + "</li>"; }).join("")
+      + '</ul>'
+      + (car.note ? '<p class="car-card__note">' + car.note + '</p>' : "")
+      + vk
+      + '<a href="#lead" class="btn btn--outline car-card__cta" data-car="' + car.title + '">Узнать подробности</a>'
+      + '</div></article>';
+  });
+
+  list.innerHTML = html;
+}
+renderCars();
+
 /* ---------- Мобильное меню ---------- */
 const burger = document.getElementById("burger");
 burger.addEventListener("click", () => {

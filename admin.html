@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Админка PZ51 — цены и статусы авто</title>
+  <style>
+    :root {
+      --bg: #0b0e15; --surface: #151a27; --surface2: #1a2131;
+      --border: rgba(255,255,255,.08); --border2: rgba(255,255,255,.14);
+      --text: #eef1f8; --muted: #98a2b8;
+      --accent: #e8352e; --accent2: #ff6b4a; --green: #35c77b; --blue: #3b82f6;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      font-size: 16px; line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 16px 16px 48px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 4px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+    }
+    .topbar h1 { font-size: 18px; font-weight: 800; }
+    .topbar h1 span { color: var(--accent2); }
+    .who { font-size: 13.5px; color: var(--muted); text-align: right; }
+    .who button {
+      display: block; margin-left: auto; margin-top: 4px;
+      background: none; border: none; color: var(--accent2); font-size: 13.5px; cursor: pointer;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; margin-bottom: 16px;
+    }
+    .card h2 { font-size: 15px; margin-bottom: 12px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin: 12px 0 6px; }
+    input, select, textarea {
+      width: 100%; font-size: 16px; /* 16px — iPhone не зумит */
+      color: var(--text); background: var(--surface2);
+      border: 1px solid var(--border2); border-radius: 10px; padding: 12px 14px;
+      outline: none; font-family: inherit;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .btn {
+      display: block; width: 100%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff; font-weight: 800; font-size: 16px;
+      border: none; border-radius: 999px; padding: 15px 20px; cursor: pointer;
+      margin-top: 16px;
+    }
+    .btn[disabled] { opacity: .6; }
+    .btn.ghost { background: rgba(255,255,255,.06); border: 1px solid var(--border2); }
+    .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+    .hint a { color: var(--accent2); }
+    .msg { border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-top: 14px; display: none; }
+    .msg.ok { background: rgba(53,199,123,.12); border: 1px solid rgba(53,199,123,.4); display: block; }
+    .msg.err { background: rgba(232,53,46,.1); border: 1px solid rgba(232,53,46,.4); display: block; }
+    details.guide { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px 18px; margin-bottom: 16px; }
+    details.guide summary { font-weight: 800; cursor: pointer; font-size: 15px; }
+    details.guide ol { margin: 12px 0 4px 20px; font-size: 14px; color: var(--muted); }
+    details.guide li { margin-bottom: 8px; }
+    details.guide b { color: var(--text); }
+    .car-row { border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 14px; }
+    .car-row:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+    .car-row .title { font-weight: 800; font-size: 16px; }
+    .car-row .badge-now { font-size: 12px; font-weight: 800; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.08); margin-left: 6px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .hidden-tag { color: var(--muted); font-size: 12.5px; font-style: italic; }
+    .foot { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 26px; }
+    .foot a { color: var(--accent2); }
+    a.back { display: inline-block; color: var(--accent2); text-decoration: none; font-size: 14px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1><span>PZ51</span> · Админка</h1>
+      <div class="who" id="who"></div>
+    </div>
+
+    <a class="back" href="https://dimokayt-ai.github.io/pz51-landing/">← Открыть сайт</a>
+
+    <!-- ==================== ВХОД ==================== -->
+    <section class="card" id="gate">
+      <h2>Вход</h2>
+      <label for="token">Ключ доступа</label>
+      <input type="password" id="token" placeholder="Вставьте ключ, который прислал Кирилл" autocomplete="off">
+      <button class="btn" id="login-btn">Войти</button>
+      <p class="hint">Ключ хранится только на вашем устройстве и даёт доступ лишь к ценам и статусам этого сайта.</p>
+      <div class="msg err" id="gate-err"></div>
+    </section>
+
+    <!-- ==================== ПАНЕЛЬ ==================== -->
+    <section id="panel" hidden>
+      <details class="guide" open>
+        <summary>📘 Как пользоваться (туториал)</summary>
+        <ol>
+          <li><b>Вход один раз.</b> Вставьте ключ на этой странице — телефон запомнит его, каждый раз вводить не нужно.</li>
+          <li><b>Меняете цену</b> — впишите новую цифру в поле «Цена» у нужной машины. Пишите с пробелами: <b>2 750 000 ₽</b>.</li>
+          <li><b>Ставите статус</b> — выберите в списке: «В наличии в Китае», <b>«В пути»</b> (синий бейдж), «Привезён клиенту» или «Продан».</li>
+          <li><b>«Скрыть с сайта»</b> — машина полностью пропадёт с лендинга (например, если продана и пост удалён).</li>
+          <li><b>Нажмите «Сохранить»</b> внизу — всё сразу уедет на сайт.</li>
+          <li><b>Через 1–2 минуты</b> откройте сайт и обновите страницу — изменения уже там. Можно проверять и хвастаться 🙂</li>
+        </ol>
+      </details>
+
+      <div class="card">
+        <h2>Автомобили на сайте</h2>
+        <div id="cars"></div>
+        <button class="btn" id="save-btn">💾 Сохранить изменения</button>
+        <p class="hint">Одно сохранение = один пакет правок. Изменения появляются на сайте через 1–2 минуты.</p>
+        <div class="msg ok" id="save-ok"></div>
+        <div class="msg err" id="save-err"></div>
+      </div>
+    </section>
+
+    <p class="foot">
+      Сайт: <a href="https://dimokayt-ai.github.io/pz51-landing/">dimokayt-ai.github.io/pz51-landing</a><br>
+      Админка работает через GitHub — изменения публикуются автоматически.
+    </p>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+      var REPO = { owner: "dimokayt-ai", repo: "pz51-landing", branch: "main", path: "js/cars-data.js" };
+      var STATUSES = ["Привезён клиенту", "В наличии в Китае", "В пути", "Продан", "Скрыть с сайта"];
+      var KEY = "pz51_admin_token";
+
+      var token = localStorage.getItem(KEY) || "";
+      var cars = null, fileSha = null;
+
+      var $gate = document.getElementById("gate");
+      var $panel = document.getElementById("panel");
+      var $token = document.getElementById("token");
+      var $who = document.getElementById("who");
+      var $gateErr = document.getElementById("gate-err");
+      var $carsBox = document.getElementById("cars");
+      var $saveOk = document.getElementById("save-ok");
+      var $saveErr = document.getElementById("save-err");
+      var $saveBtn = document.getElementById("save-btn");
+
+      function api(path, opts) {
+        opts = opts || {};
+        opts.headers = Object.assign({
+          "Authorization": "Bearer " + token,
+          "Accept": "application/vnd.github+json"
+        }, opts.headers || {});
+        return fetch("https://api.github.com" + path, opts);
+      }
+
+      function showErr(el, text) {
+        el.textContent = text;
+        el.className = "msg err";
+      }
+
+      /* ---------- вход ---------- */
+      function tryLogin(existing) {
+        if (!token) {
+          showErr($gateErr, "Вставьте ключ доступа.");
+          return;
+        }
+        $gateErr.className = "msg";
+        api("/user").then(function (r) {
+          if (r.status === 401) throw new Error("Ключ не подошёл или устарел. Запросите новый у Кирилла.");
+          if (!r.ok) throw new Error("GitHub ответил ошибкой " + r.status);
+          return r.json();
+        }).then(function (user) {
+          localStorage.setItem(KEY, token);
+          $panel.hidden = false;
+          $gate.hidden = true;
+          $who.innerHTML = "Вы вошли как <b>" + (user.login || "админ") + "</b><button id='logout-btn'>Выйти</button>";
+          document.getElementById("logout-btn").addEventListener("click", logout);
+          loadCars();
+        }).catch(function (e) {
+          if (!existing) localStorage.removeItem(KEY);
+          showErr($gateErr, e.message || "Не удалось войти.");
+        });
+      }
+
+      function logout() {
+        localStorage.removeItem(KEY);
+        location.reload();
+      }
+
+      document.getElementById("login-btn").addEventListener("click", function () {
+        token = $token.value.trim();
+        tryLogin(false);
+      });
+      $token.addEventListener("keydown", function (e) { if (e.key === "Enter") { token = $token.value.trim(); tryLogin(false); } });
+
+      /* ---------- загрузка данных ---------- */
+      function loadCars() {
+        $carsBox.innerHTML = "<p class='hint'>Загружаю…</p>";
+        api("/repos/" + REPO.owner + "/" + REPO.repo + "/contents/" + REPO.path + "?ref=" + REPO.branch)
+          .then(function (r) {
+            if (r.status === 401) throw new Error("Ключ больше не действует. Выйдите и войдите заново с новым ключом.");
+            if (!r.ok) throw new Error("Не удалось прочитать данные (ошибка " + r.status + ").");
+            return r.json();
+          })
+          .then(function (file) {
+            fileSha = file.sha;
+            var text = decodeBase64Utf8(file.content);
+            var start = text.indexOf("[");
+            var end = text.lastIndexOf("]");
+            if (start < 0 || end < 0) throw new Error("Файл данных повреждён — сообщите Кириллу.");
+            cars = JSON.parse(text.slice(start, end + 1));
+            renderEditor();
+          })
+          .catch(function (e) { $carsBox.innerHTML = ""; showErr($saveErr, e.message); });
+      }
+
+      function decodeBase64Utf8(b64) {
+        var bin = atob(b64.replace(/\s/g, ""));
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder("utf-8").decode(bytes);
+      }
+
+      /* ---------- редактор ---------- */
+      function renderEditor() {
+        var html = "";
+        cars.forEach(function (car, idx) {
+          var badgeNow = car.hidden
+            ? "<span class='hidden-tag'>скрыта с сайта</span>"
+            : "<span class='badge-now'>" + car.badge + "</span>";
+          html += "<div class='car-row'>"
+            + "<div class='title'>" + car.title + " " + badgeNow + "</div>"
+            + "<div class='grid2'>"
+            + "<div><label>Цена</label><input type='text' data-idx='" + idx + "' data-field='price' value='" + escAttr(car.price) + "'></div>"
+            + "<div><label>Подпись цены</label><input type='text' data-idx='" + idx + "' data-field='priceNote' value='" + escAttr(car.priceNote || "") + "' placeholder='под ключ'></div>"
+            + "</div>"
+            + "<label>Статус</label>"
+            + "<select data-idx='" + idx + "' data-field='status'>"
+            + (car.hidden ? "<option selected>Скрыть с сайта</option>" : "")
+            + STATUSES.filter(function (s) { return car.hidden || s !== "Скрыть с сайта"; }).map(function (s) {
+                return "<option" + (!car.hidden && s === car.badge ? " selected" : "") + ">" + s + "</option>";
+              }).join("")
+            + "</select>"
+            + "</div>";
+        });
+        $carsBox.innerHTML = html;
+      }
+
+      function escAttr(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+      }
+
+      $carsBox.addEventListener("input", function () { markDirty(); });
+      $carsBox.addEventListener("change", function () { markDirty(); });
+
+      function markDirty() {
+        $saveBtn.textContent = "💾 Сохранить изменения (есть несохранённые)";
+        $saveOk.className = "msg";
+        $saveErr.className = "msg";
+      }
+
+      /* ---------- сохранение ---------- */
+      $saveBtn.addEventListener("click", function () {
+        $saveErr.className = "msg";
+        $saveOk.className = "msg";
+
+        var inputs = $carsBox.querySelectorAll("[data-idx]");
+        var changed = false;
+        inputs.forEach(function (el) {
+          var idx = +el.dataset.idx, field = el.dataset.field, val = el.value.trim();
+          var car = cars[idx];
+          if (field === "status") {
+            if (val === "Скрыть с сайта") {
+              if (!car.hidden) { car.hidden = true; changed = true; }
+            } else {
+              if (car.hidden || car.badge !== val) { car.hidden = false; car.badge = val; changed = true; }
+            }
+          } else if (val !== car[field]) {
+            if (field === "price" && !val) return; // пустую цену не сохраняем
+            car[field] = val;
+            changed = true;
+          }
+        });
+
+        if (!changed) {
+          showErr($saveErr, "Изменений нет — сохранять нечего.");
+          return;
+        }
+
+        var newText = "/* ============================================================\n"
+          + "   PZ51 — данные об автомобилях\n"
+          + "   ЭТОТ ФАЙЛ РЕДАКТИРУЕТСЯ ЧЕРЕЗ АДМИНКУ (admin.html).\n"
+          + "   ============================================================ */\n"
+          + "window.PZ51_CARS = " + JSON.stringify(cars, null, 2) + ";\n";
+
+        $saveBtn.disabled = true;
+        $saveBtn.textContent = "Сохраняю…";
+
+        api("/repos/" + REPO.owner + "/" + REPO.repo + "/contents/" + REPO.path, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: "Админка: обновление цен и статусов авто",
+            content: btoa(unescape(encodeURIComponent(newText))),
+            branch: REPO.branch,
+            sha: fileSha
+          })
+        }).then(function (r) {
+          if (r.status === 401 || r.status === 403) throw new Error("Ключ не даёт права на сохранение. Запросите новый ключ у Кирилла.");
+          if (r.status === 409) throw new Error("Данные уже менялись — обновите страницу и повторите.");
+          if (!r.ok) throw new Error("Ошибка сохранения (" + r.status + "). Попробуйте ещё раз.");
+          return r.json();
+        }).then(function () {
+          fileSha = null;
+          $saveOk.textContent = "Готово! Изменения едут на сайт — через 1–2 минуты обновите страницу сайта.";
+          $saveOk.className = "msg ok";
+          $saveBtn.textContent = "💾 Сохранить изменения";
+          loadCars();
+        }).catch(function (e) {
+          showErr($saveErr, e.message || "Не удалось сохранить.");
+          $saveBtn.textContent = "💾 Сохранить изменения";
+        }).finally(function () {
+          $saveBtn.disabled = false;
+        });
+      });
+
+      /* автологин, если ключ сохранён */
+      if (token) {
+        $token.value = "••••••••••••••••";
+        tryLogin(true);
+      }
+    })();
+  </script>
+</body>
+</html>

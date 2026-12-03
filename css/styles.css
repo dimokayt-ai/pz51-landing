@@ -665,6 +665,9 @@ body.nav-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45
   backdrop-filter: blur(4px);
 }
 .car-card__badge--green { background: rgba(21, 128, 82, 0.92); }
+.car-card__badge--blue { background: rgba(37, 99, 235, 0.92); }
+
+.car-card__vk { margin-top: 2px; }
 
 .car-card__body {
   display: flex;
