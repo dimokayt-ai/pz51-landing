@@ -3,6 +3,7 @@
    повторяется каждые ~30 сек). Сзади — огонь из выхлопа.
    Модель: models/car.glb. Ключи не нужны.
    ============================================================ */
+import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js";
 
 const MODEL_URL = "models/car.glb";
