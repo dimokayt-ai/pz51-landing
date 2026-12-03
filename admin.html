@@ -169,6 +169,7 @@
           const r = await apiCall({ type: "admin-login", hash: hash });
           if (r.status === 200) {
             localStorage.setItem(KEY_STORAGE, hash);
+            storedHash = hash;
             $panel.hidden = false;
             $gate.hidden = true;
             $who.innerHTML = "Вы вошли<span id='logout-btn'> · Выйти</span>";
