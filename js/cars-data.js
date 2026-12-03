@@ -24,7 +24,7 @@ window.PZ51_CARS = [
   {
     "id": "mazda-cx5",
     "title": "Mazda CX-5 2024",
-    "price": "2 699 000 ₽",
+    "price": "2 700 000 ₽",
     "priceNote": "под ключ",
     "badge": "В наличии в Китае",
     "hidden": false,
