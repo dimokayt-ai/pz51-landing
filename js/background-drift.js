@@ -91,10 +91,26 @@ if (scene) {
     });
 
     /* дым от заноса: отдельный пул серых клубов */
+    function makeSmokeTexture() {
+      const c = document.createElement("canvas");
+      c.width = 64; c.height = 64;
+      const ctx = c.getContext("2d");
+      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+      g.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+      g.addColorStop(0.5, "rgba(255, 255, 255, 0.45)");
+      g.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      const t = new THREE.CanvasTexture(c);
+      t.generateMipmaps = false;
+      t.minFilter = THREE.LinearFilter;
+      return t;
+    }
+    const smokeTex = makeSmokeTexture();
     const smokePool = [];
     for (let i = 0; i < 12; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: glowTex, color: 0xb9c2d4, transparent: true, opacity: 0,
+        map: smokeTex, color: 0xb9c2d4, transparent: true, opacity: 0,
         depthWrite: false, fog: true
       }));
       s.visible = false;
