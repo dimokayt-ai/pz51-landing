@@ -25,9 +25,9 @@ function lightenHex(hex, amt) {
 function renderHeroTitle(t) {
   var i = t.toLowerCase().indexOf("под ключ");
   if (i >= 0) {
-    return esc(t.slice(0, i)) + '<span class="text-accent">' + esc(t.slice(i, i + 8)) + "</span>" + esc(t.slice(i + 8));
+    return escapeHtml(t.slice(0, i)) + '<span class="text-accent">' + escapeHtml(t.slice(i, i + 8)) + "</span>" + escapeHtml(t.slice(i + 8));
   }
-  return esc(t);
+  return escapeHtml(t);
 }
 function applyConfig() {
   var cfg = window.PZ51_CONFIG || {};
