@@ -4,6 +4,7 @@
    Модель: models/car.glb. Ключи не нужны.
    ============================================================ */
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/libs/meshopt_decoder.module.js";
 
 const MODEL_URL = "models/car.glb";
 const PASS_DURATION = 4.5;   // секунд на проезд (4–5 секунд, как просили)
@@ -51,6 +52,7 @@ if (scene) {
   }
 
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
   loader.load(MODEL_URL, function (gltf) {
     window.__pz51_loadProgress = 100;
     const car = gltf.scene;
