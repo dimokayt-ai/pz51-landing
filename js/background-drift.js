@@ -7,7 +7,7 @@ import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/
 
 const MODEL_URL = "models/car.glb";
 const PASS_DURATION = 3.8;   // секунд на проезд (ещё чуть медленнее)
-const REPEAT_EVERY = 30;     // секунд между проездами
+const REPEAT_EVERY = 12;     // секунд между проездами
 const ROAD_Z = -26;          // насколько глубоко в сцене
 const CAR_LENGTH = 7;        // длина машины в сценах сцены
 
@@ -139,8 +139,15 @@ if (scene) {
       }
     }
 
+    /* припаркованная копия — модель видна постоянно, а не только во время проезда */
+    const parked = car.clone(true);
+    parked.position.set(13, baseY, -38);
+    parked.rotation.y = baseYaw + 0.45;
+    parked.visible = true;
+    scene.add(parked);
+
     let passStart = null;
-    let nextPassAt = performance.now() + 2400; // первый проезд — когда сайт уже открылся и устаканился
+    let nextPassAt = performance.now() + 1800; // первый проезд — когда сайт уже открылся и устаканился
     let lastFire = 0;
     window.__pz51drift = {
       loaded: true,
