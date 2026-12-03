@@ -63,6 +63,7 @@ if (scene) {
     if (size.z >= size.x && size.z >= size.y) car.rotation.y = Math.PI / 2;
     car.rotation.y += Math.PI; // модель смотрела носом назад — разворачиваем по ходу движения
     car.updateMatrixWorld(true);
+    car.userData.baseYaw = car.rotation.y;
     const box2 = new THREE.Box3().setFromObject(car);
     const size2 = new THREE.Vector3(); box2.getSize(size2);
     const center2 = new THREE.Vector3(); box2.getCenter(center2);
@@ -70,6 +71,50 @@ if (scene) {
     car.position.z -= center2.z - ROAD_Z;
     car.position.y -= box2.min.y - 0.05; // колёса на дорогу
     scene.add(car);
+
+    /* колёса: находим, определяем ось вращения (узкая сторона колеса) и задние */
+    const wheels = [];
+    car.traverse(function (o) {
+      if (o.isMesh && /wheel|tyre|tire|rim|колес/i.test(o.name || "")) wheels.push(o);
+    });
+    wheels.forEach(function (w) {
+      const b = new THREE.Box3().setFromObject(w);
+      const s = new THREE.Vector3(); b.getSize(s);
+      const c = new THREE.Vector3(); b.getCenter(c);
+      const dims = [{ a: "x", v: s.x }, { a: "y", v: s.y }, { a: "z", v: s.z }].sort(function (p, q) { return p.v - q.v; });
+      const worldAxle = new THREE.Vector3(dims[0].a === "x" ? 1 : 0, dims[0].a === "y" ? 1 : 0, dims[0].a === "z" ? 1 : 0);
+      const q = new THREE.Quaternion();
+      w.parent.getWorldQuaternion(q).invert();
+      w.userData.axleLocal = worldAxle.clone().applyQuaternion(q).normalize();
+      w.userData.rear = c.x < center2.x;
+      w.userData.spin = wheels.length > 0;
+    });
+
+    /* дым от заноса: отдельный пул серых клубов */
+    const smokePool = [];
+    for (let i = 0; i < 12; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: 0xb9c2d4, transparent: true, opacity: 0,
+        depthWrite: false, fog: true
+      }));
+      s.visible = false;
+      s.userData = { alive: false };
+      scene.add(s);
+      smokePool.push(s);
+    }
+    let lastTireSmoke = 0;
+
+    function spawnTireSmoke(pos) {
+      const s = smokePool.find(function (s) { return !s.userData.alive; }) || smokePool[0];
+      s.userData.alive = true;
+      s.userData.born = performance.now();
+      s.userData.life = 0.8 + Math.random() * 0.5;
+      s.position.set(pos.x + (Math.random() - 0.5) * 0.5, pos.y + 0.1, pos.z + (Math.random() - 0.5) * 0.6);
+      s.userData.vx = -(1 + Math.random() * 1.5);
+      s.userData.vy = 0.6 + Math.random() * 0.8;
+      s.userData.s0 = 0.7 + Math.random() * 0.5;
+      s.visible = true;
+    }
 
     /* запоминаем: всё загрузилось — при следующем визите лоадер не показываем */
     try { localStorage.setItem("pz51_all_loaded", String(Date.now())); } catch (e) {}
@@ -103,6 +148,7 @@ if (scene) {
     window.__pz51drift = {
       loaded: true,
       repeat: REPEAT_EVERY,
+      wheels: wheels.length,
       timing: {
         prepareMs: +(performance.now() - t0).toFixed(0),
         prewarmMs: prewarmMs,
@@ -110,7 +156,7 @@ if (scene) {
       }
     };
 
-    function spawnFire(x) {
+    function spawnFire(x, z) {
       const f = firePool.find(function (f) { return !f.userData.alive; }) || firePool[0];
       f.userData.alive = true;
       f.userData.born = performance.now();
@@ -118,7 +164,7 @@ if (scene) {
       f.userData.vx = -(2.5 + Math.random() * 2);
       f.userData.vy = 0.8 + Math.random() * 1.4;
       f.userData.s0 = 0.5 + Math.random() * 0.7;
-      f.position.set(x - Math.random() * 0.6, 0.9 + Math.random() * 0.5, ROAD_Z + (Math.random() - 0.5) * 1.2);
+      f.position.set(x - Math.random() * 0.6, 0.9 + Math.random() * 0.5, (z || ROAD_Z) + (Math.random() - 0.5) * 1.2);
       f.material.color.setHex(Math.random() < 0.5 ? 0xff7a30 : 0xffc46a);
       f.visible = true;
     }
@@ -138,9 +184,28 @@ if (scene) {
           car.visible = true;
           const p = t / PASS_DURATION;
           car.position.x = -70 + p * 140; // заезжает из-за кадра — появления нет
+          /* занос: дуга по глубине + угол скольжения */
+          car.position.z = ROAD_Z + Math.sin(p * Math.PI) * -5;
+          car.rotation.y = car.userData.baseYaw + Math.sin(p * Math.PI) * -0.42;
+
+          /* колёса крутятся */
+          wheels.forEach(function (w) {
+            if (w.userData.axleLocal) w.rotateOnAxis(w.userData.axleLocal, 0.38);
+          });
+
+          /* дым от задних колёс в заносе */
+          if (p > 0.18 && p < 0.88 && performance.now() - lastTireSmoke > 80) {
+            wheels.forEach(function (w) {
+              if (!w.userData.rear) return;
+              const wp = new THREE.Vector3(); w.getWorldPosition(wp);
+              spawnTireSmoke(wp);
+            });
+            lastTireSmoke = performance.now();
+          }
+
           if (performance.now() - lastFire > 40) {
-            spawnFire(car.position.x - halfLen);
-            if (Math.random() < 0.6) spawnFire(car.position.x - halfLen - 0.4);
+            spawnFire(car.position.x - halfLen, car.position.z);
+            if (Math.random() < 0.6) spawnFire(car.position.x - halfLen - 0.4, car.position.z);
             lastFire = performance.now();
           }
         }
@@ -156,6 +221,18 @@ if (scene) {
         const s = f.userData.s0 * (1 + k * 1.6);
         f.scale.set(s, s, 1);
         f.material.opacity = (1 - k) * 0.9;
+      });
+
+      smokePool.forEach(function (s) {
+        if (!s.userData.alive) return;
+        const age = (performance.now() - s.userData.born) / 1000;
+        if (age > s.userData.life) { s.visible = false; s.userData.alive = false; return; }
+        const k = age / s.userData.life;
+        s.position.x += s.userData.vx * 0.016;
+        s.position.y += s.userData.vy * 0.016;
+        const sz = s.userData.s0 * (1 + k * 1.3);
+        s.scale.set(sz, sz, 1);
+        s.material.opacity = (1 - k) * 0.55;
       });
     }
     requestAnimationFrame(tick);
