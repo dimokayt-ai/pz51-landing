@@ -4,7 +4,7 @@
    Модель: models/car.glb. Ключи не нужны.
    ============================================================ */
 import * as THREE from "three";
-import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js";
+import { GLTFLoader } from "./vendor/GLTFLoader.js";
 
 const MODEL_URL = "models/car.glb";
 const PASS_DURATION = 3.8;   // секунд на проезд (ещё чуть медленнее)
