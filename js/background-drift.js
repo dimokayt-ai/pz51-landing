@@ -6,7 +6,7 @@
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js";
 
 const MODEL_URL = "models/car.glb";
-const PASS_DURATION = 2.6;   // секунд на проезд
+const PASS_DURATION = 3.2;   // секунд на проезд (чуть медленнее)
 const REPEAT_EVERY = 30;     // секунд между проездами
 const ROAD_Z = -26;          // насколько глубоко в сцене
 const CAR_LENGTH = 7;        // длина машины в сценах сцены
@@ -69,8 +69,24 @@ if (scene) {
     car.position.x -= center2.x;
     car.position.z -= center2.z - ROAD_Z;
     car.position.y -= box2.min.y - 0.05; // колёса на дорогу
-    car.visible = false;
     scene.add(car);
+
+    /* прогрев GPU: компилируем материалы и заливаем геометрию ДО показа — без пролага */
+    if (window.__pz51renderer && window.__pz51camera) {
+      try {
+        const savedScale = car.scale.clone();
+        const savedPos = car.position.clone();
+        car.visible = true;
+        car.scale.setScalar(0.001);            // крошечная — глазу не видна, но рендерится
+        car.position.set(2, 2.2, -24);
+        window.__pz51renderer.compile(scene, window.__pz51camera);
+        window.__pz51renderer.render(scene, window.__pz51camera);
+        window.__pz51renderer.render(scene, window.__pz51camera);
+        car.scale.copy(savedScale);
+        car.position.copy(savedPos);
+        car.visible = false;
+      } catch (e) {}
+    }
 
     const halfLen = size2.x / 2;
     let passStart = null;

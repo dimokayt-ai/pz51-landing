@@ -49,6 +49,9 @@
   camera.position.set(0, BASE_Y, 9);
   var LOOK = new THREE.Vector3(0, 0.8, -16);
 
+  window.__pz51renderer = renderer;
+  window.__pz51camera = camera;
+
   /* ---------- вспомогательные текстуры ---------- */
   function canvasTexture(w, h, draw) {
     var c = document.createElement("canvas");
