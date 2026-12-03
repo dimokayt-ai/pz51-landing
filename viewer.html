@@ -71,6 +71,51 @@
       car.position.y -= box2.min.y;
       car.rotation.y = -Math.PI / 4;
       L("модель выставлена по центру — смотри экран");
+
+      // ДИАГНОСТИКА: что за материалы?
+      let details = [];
+      car.traverse(o => {
+        if (!o.isMesh) return;
+        const m = o.material;
+        const list = Array.isArray(m) ? m : [m];
+        list.forEach(mm => {
+          details.push({
+            mesh: (o.name || 'mesh').slice(0, 14),
+            type: mm.type,
+            opacity: mm.opacity,
+            transparent: mm.transparent,
+            alphaTest: mm.alphaTest,
+            side: mm.side,
+            color: mm.color ? '#' + mm.color.getHexString() : null,
+            visible: o.visible
+          });
+        });
+      });
+      L("детали: " + JSON.stringify(details.slice(0, 20)));
+
+      // эксперимент: красим ВСЁ в красный
+      car.traverse(o => {
+        if (!o.isMesh) return;
+        o.material = new THREE.MeshBasicMaterial({ color: 0xff2222, side: THREE.DoubleSide });
+      });
+      renderer.render(scene, camera);
+      setTimeout(() => {
+        const canvas = renderer.domElement;
+        const img = new Image();
+        img.src = canvas.toDataURL('image/png');
+        img.onload = () => {
+          const c2 = document.createElement('canvas');
+          c2.width = 160; c2.height = Math.round(160 * canvas.height / canvas.width);
+          const ctx = c2.getContext('2d');
+          ctx.drawImage(img, 0, 0, c2.width, c2.height);
+          const d = ctx.getImageData(0, 0, c2.width, c2.height).data;
+          let red = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i] > 160 && d[i+1] < 90 && d[i+2] < 90) red++;
+          }
+          L("ЭКСПЕРИМЕНТ: красных пикселей после покраски = " + red + (red > 50 ? " → МАТЕРИАЛЫ ВИНОВаты" : " → модель НЕ РИСУЕТСЯ даже красной"));
+        };
+      }, 300);
     }, function (xhr) {
       if (xhr.lengthComputable) L("загрузка: " + Math.round(xhr.loaded / xhr.total * 100) + "%");
     }, function (e) {
