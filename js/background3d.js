@@ -195,8 +195,8 @@
     scene.add(m);
     return m;
   }
-  cityReflection(cityFar, 0.06);
-  cityReflection(cityNear, 0.12);
+  cityReflection(cityFar, 0.1);
+  cityReflection(cityNear, 0.22);
 
   /* ---------- звёзды ---------- */
   var STAR_N = 150;
@@ -231,16 +231,16 @@
 
   /* ---------- северное сияние ---------- */
   var auroraTex = canvasTexture(256, 512, function (ctx, w, h) {
-    for (var i = 0; i < 46; i++) {
+    for (var i = 0; i < 60; i++) {
       var x = Math.random() * w;
-      var lw = 5 + Math.random() * 16;
-      var g = ctx.createLinearGradient(0, h * 0.25, 0, h);
+      var lw = 5 + Math.random() * 18;
+      var g = ctx.createLinearGradient(0, h * 0.15, 0, h);
       g.addColorStop(0, "rgba(60,255,190,0)");
-      g.addColorStop(0.55, "rgba(60,255,190," + (0.05 + Math.random() * 0.1).toFixed(3) + ")");
-      g.addColorStop(0.85, "rgba(120,80,255," + (0.03 + Math.random() * 0.06).toFixed(3) + ")");
-      g.addColorStop(1, "rgba(120,80,255,0)");
+      g.addColorStop(0.5, "rgba(60,255,190," + (0.18 + Math.random() * 0.3).toFixed(3) + ")");
+      g.addColorStop(0.85, "rgba(130,90,255," + (0.1 + Math.random() * 0.18).toFixed(3) + ")");
+      g.addColorStop(1, "rgba(130,90,255,0)");
       ctx.fillStyle = g;
-      ctx.fillRect(x, h * 0.25, lw, h * 0.75);
+      ctx.fillRect(x, h * 0.15, lw, h * 0.85);
     }
   });
   var auroras = [
@@ -434,7 +434,7 @@
     // северное сияние медленно плывёт
     auroras.forEach(function (a) {
       a.spr.position.x = a.baseX + Math.sin(t * 0.05 + a.phase) * 8;
-      a.spr.material.opacity = 0.11 + 0.05 * Math.sin(t * 0.13 + a.phase);
+      a.spr.material.opacity = 0.35 + 0.15 * Math.sin(t * 0.13 + a.phase);
       a.spr.material.rotation = Math.sin(t * 0.07 + a.phase) * 0.06;
     });
 
