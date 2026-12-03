@@ -16,15 +16,24 @@ const scene = window.__pz51bg;
 
 function makeFireTexture() {
   const c = document.createElement("canvas");
-  c.width = 64; c.height = 64;
+  c.width = 128; c.height = 64;
   const ctx = c.getContext("2d");
-  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
-  g.addColorStop(0, "rgba(255, 240, 200, 1)");
-  g.addColorStop(0.35, "rgba(255, 160, 60, 0.9)");
-  g.addColorStop(0.7, "rgba(255, 90, 30, 0.45)");
-  g.addColorStop(1, "rgba(255, 60, 20, 0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
+  /* выхлопной язык: яркая база у трубы (справа) → оранжевый хвост влево */
+  function flameLayer(len, h, stops) {
+    ctx.save();
+    ctx.translate(118, 32);
+    ctx.scale(len / 64, h / 64);
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 32);
+    for (const st of stops) g.addColorStop(st[0], st[1]);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  flameLayer(100, 40, [[0, "rgba(255,140,40,0.85)"], [0.55, "rgba(255,90,25,0.5)"], [1, "rgba(255,60,20,0)"]]);
+  flameLayer(70, 26, [[0, "rgba(255,220,120,0.95)"], [0.6, "rgba(255,150,50,0.6)"], [1, "rgba(255,100,30,0)"]]);
+  flameLayer(38, 15, [[0, "rgba(210,235,255,0.98)"], [0.55, "rgba(140,190,255,0.7)"], [1, "rgba(120,170,255,0)"]]);
   const t = new THREE.CanvasTexture(c);
   t.generateMipmaps = false;
   t.minFilter = THREE.LinearFilter;
@@ -50,6 +59,14 @@ if (scene) {
     scene.add(f);
     firePool.push(f);
   }
+
+  /* синее свечение у самой трубы — пульсирует между вспышками */
+  const pipeGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: fireTex, color: 0x88bbff, transparent: true, opacity: 0.5,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+  }));
+  pipeGlow.scale.set(0.9, 0.5, 1);
+  scene.add(pipeGlow);
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
@@ -204,12 +221,14 @@ if (scene) {
       const f = firePool.find(function (f) { return !f.userData.alive; }) || firePool[0];
       f.userData.alive = true;
       f.userData.born = performance.now();
-      f.userData.life = 0.35 + Math.random() * 0.3;
-      f.userData.vx = -(2.5 + Math.random() * 2);
-      f.userData.vy = 0.8 + Math.random() * 1.4;
-      f.userData.s0 = 0.5 + Math.random() * 0.7;
-      f.position.set(x - Math.random() * 0.6, 0.9 + Math.random() * 0.5, (z || ROAD_Z) + (Math.random() - 0.5) * 1.2);
-      f.material.color.setHex(Math.random() < 0.5 ? 0xff7a30 : 0xffc46a);
+      f.userData.life = 0.12 + Math.random() * 0.16;   // короткий выстрел
+      f.userData.vx = -(4 + Math.random() * 3);        // резко назад
+      f.userData.vy = (Math.random() - 0.35) * 1.2;
+      f.userData.sx = 1.2 + Math.random() * 1.4;       // длина языка
+      f.userData.sy = 0.32 + Math.random() * 0.25;
+      f.position.set(x - Math.random() * 0.3, 0.95 + Math.random() * 0.22, (z || ROAD_Z) + (Math.random() - 0.5) * 0.5);
+      f.material.rotation = (Math.random() - 0.5) * 0.35; // дрожание языка
+      f.material.color.setHex(0xffffff);                  // цвет несёт текстура
       f.visible = true;
     }
 
@@ -267,10 +286,18 @@ if (scene) {
         const k = age / f.userData.life;
         f.position.x += f.userData.vx * 0.016;
         f.position.y += f.userData.vy * 0.016;
-        const s = f.userData.s0 * (1 + k * 1.6);
-        f.scale.set(s, s, 1);
-        f.material.opacity = (1 - k) * 0.9;
+        f.scale.set(f.userData.sx * (1 + k * 0.9), f.userData.sy * (1 + k * 0.35), 1);
+        f.material.opacity = (1 - k) * 0.95;
       });
+
+      /* синяя база у трубы: пульс, пока машина в кадре */
+      if (car.visible) {
+        pipeGlow.position.set(car.position.x - halfLen * 0.92, 0.95, car.position.z + 0.35);
+        pipeGlow.material.opacity = 0.35 + Math.abs(Math.sin(performance.now() * 0.02)) * 0.35;
+        pipeGlow.visible = true;
+      } else {
+        pipeGlow.visible = false;
+      }
 
       smokePool.forEach(function (s) {
         if (!s.userData.alive) return;
