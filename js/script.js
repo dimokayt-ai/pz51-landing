@@ -83,7 +83,7 @@ async function loadData() {
     window.PZ51_CARS = JSON.parse(carsText.slice(carsText.indexOf("["), carsText.lastIndexOf("]") + 1));
     window.PZ51_CONFIG = JSON.parse(cfgText.slice(cfgText.indexOf("{"), cfgText.lastIndexOf("}") + 1));
   } catch (e) {
-    console.warn("Данные не подгрузились — использую встроенные", e);
+    console.warn("Данные не подгрузились");
   }
 }
 
@@ -117,7 +117,7 @@ function renderCars() {
       + '</ul>'
       + (car.note ? '<p class="car-card__note">' + escapeHtml(car.note) + '</p>' : "")
       + vk
-      + '<a href="#lead" class="btn btn--outline car-card__cta" data-car="' + escapeHtml(car.title) + '">Узнать подробности</a>'
+      + '<a href="#lead" class="btn btn--outline car-card__cta" data-car="' + escapeHtml(car.title) + '">Оставить заявку на этот авто</a>'
       + '</div></article>';
   });
 
@@ -270,9 +270,8 @@ form.addEventListener("submit", async (e) => {
     return;
   }
 
-  // honeypot: если заполнено — это бот, тихо игнорируем
+  // honeypot: заполнено — это бот; тихо игнорируем, но НЕ показываем «успех»
   if (honeypot.value) {
-    successBox.hidden = false;
     form.reset();
     return;
   }
@@ -281,7 +280,7 @@ form.addEventListener("submit", async (e) => {
     name: nameInput.value.trim(),
     phone: phoneInput.value.trim(),
     query: queryInput.value.trim() || "—",
-    page: location.href,
+    page: location.origin + location.pathname, // без query-параметров (там могут быть PII)
     date: new Date().toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }),
     hp: (document.getElementById("f-company") || {}).value || "" // honeypot: сервер проверит сам
   };
@@ -297,8 +296,14 @@ form.addEventListener("submit", async (e) => {
 
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.ok) {
-      console.error("Lead error:", json);
+      console.error("Lead error", res.status, json && json.error);
       throw new Error("send");
+    }
+
+    // сервер подавил заявку (honeypot/лимит) — не врём посетителю об отправке
+    if (json.discarded || json.sent === 0) {
+      form.reset();
+      return;
     }
 
     successBox.hidden = false;
@@ -348,6 +353,7 @@ function escapeHtml(str) {
   }
   function hideLoader() {
     setRing(1);
+    overlay.style.pointerEvents = "none"; // не ловит клики во время затухания
     overlay.style.opacity = "0";
     setTimeout(function () { if (overlay.parentNode) overlay.remove(); }, 500);
   }

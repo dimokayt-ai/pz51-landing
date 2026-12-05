@@ -97,6 +97,11 @@
 
       var badgeClass = { "В наличии в Китае": " green", "В пути": " blue" };
       var SITE = "https://dimokayt-ai.github.io/pz51-landing/";
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+      function safeUrl(u) { return /^https?:\/\//i.test(String(u)) ? esc(u) : ""; }
 
       fetch("js/cars-data.js?v=" + Date.now()).then(function (r) { return r.text(); }).then(function (text) {
         var start = text.indexOf("[");
@@ -107,12 +112,12 @@
         cars.forEach(function (car) {
           if (car.hidden) return;
           html += "<div class='car'>"
-            + "<div class='media'><img src='" + SITE + car.image + "' alt='" + (car.alt || car.title) + "'>"
-            + "<span class='badge" + (badgeClass[car.badge] || "") + "'>" + car.badge + "</span></div>"
+            + "<div class='media'><img src='" + safeUrl(SITE + car.image) + "' alt='" + esc(car.alt || car.title) + "'>"
+            + "<span class='badge" + (badgeClass[car.badge] || "") + "'>" + esc(car.badge) + "</span></div>"
             + "<div class='body'>"
-            + "<div class='row'><h3>" + car.title + "</h3>"
-            + "<span class='price'>" + car.price + " <small>" + (car.priceNote || "") + "</small></span></div>"
-            + "<ul>" + car.specs.map(function (s) { return "<li>" + s + "</li>"; }).join("") + "</ul>"
+            + "<div class='row'><h3>" + esc(car.title) + "</h3>"
+            + "<span class='price'>" + esc(car.price) + " <small>" + esc(car.priceNote || "") + "</small></span></div>"
+            + "<ul>" + car.specs.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul>"
             + "<a class='btn' href='" + SITE + "?car=" + encodeURIComponent(car.title) + "' target='_blank' rel='noopener'>Оставить заявку на этот авто</a>"
             + "</div></div>";
         });

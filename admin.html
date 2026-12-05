@@ -212,12 +212,27 @@
             document.getElementById("logout-btn").addEventListener("click", logout);
             loadCars();
             loadConfig();
-          } else {
-            throw new Error(silent ? "" : "Ключ не подошёл. Проверьте или запросите новый у Кирилла.");
+            return;
           }
-        } catch (e) {
-          if (e.message) showErr($gateErr, e.message);
+          /* SEC-N04: панель открывается только после успешного ответа сервера */
+          $panel.hidden = true;
+          $gate.hidden = false;
+          if (r.status === 429) {
+            showErr($gateErr, "Слишком много попыток. Подождите час — ключ сохранён, вводить заново не надо.");
+            return; // SEC-N05: не стираем ключ при временном ограничении
+          }
+          if (r.status >= 500) {
+            showErr($gateErr, "Сервис недоступен. Попробуйте позже — ключ сохранён.");
+            return; // SEC-N05: не стираем ключ при сбое сервиса
+          }
           localStorage.removeItem(KEY_STORAGE);
+          storedHash = "";
+          if (!silent) showErr($gateErr, "Ключ не подошёл. Проверьте или запросите новый у администратора.");
+        } catch (e) {
+          $panel.hidden = true;
+          $gate.hidden = false;
+          showErr($gateErr, "Нет связи с сервисом. Ключ сохранён — попробуйте позже.");
+          // SEC-N05: сетевой сбой тоже не стирает сохранённый ключ
         }
       }
 
@@ -262,9 +277,9 @@
         cars.forEach(function (car, idx) {
           var badgeNow = car.hidden
             ? "<span class='hidden-tag'>скрыта с сайта</span>"
-            : "<span class='badge-now'>" + car.badge + "</span>";
+            : "<span class='badge-now'>" + escHtml(car.badge) + "</span>";
           html += "<div class='car-row'>"
-            + "<div class='title'>" + car.title + " " + badgeNow + "</div>"
+            + "<div class='title'>" + escHtml(car.title) + " " + badgeNow + "</div>"
             + "<div class='grid2'>"
             + "<div><label>Цена</label><input type='text' data-idx='" + idx + "' data-field='price' value='" + escAttr(car.price) + "'></div>"
             + "<div><label>Подпись цены</label><input type='text' data-idx='" + idx + "' data-field='priceNote' value='" + escAttr(car.priceNote || "") + "' placeholder='под ключ'></div>"
@@ -300,8 +315,9 @@
       }
 
       function escAttr(s) {
-        return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+        return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       }
+      function escHtml(s) { return escAttr(s); }
 
       $carsBox.addEventListener("input", markDirty);
       $carsBox.addEventListener("change", markDirty);
@@ -431,15 +447,11 @@
         }
       });
 
-      /* автологин по сохранённому отпечатку */
+      /* автологин по сохранённому отпечатку: панель откроется только после проверки сервером */
       if (storedHash) {
-        $panel.hidden = false;
-        $gate.hidden = true;
-        $who.innerHTML = "Вы вошли<span id='logout-btn'> · Выйти</span>";
-        document.getElementById("logout-btn").addEventListener("click", logout);
+        $gate.hidden = false;
+        $panel.hidden = true;
         tryLogin(storedHash, true);
-        loadCars();
-        loadConfig();
       }
     })();
   </script>
