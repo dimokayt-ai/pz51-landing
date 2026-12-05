@@ -101,23 +101,23 @@ function renderCars() {
   window.PZ51_CARS.forEach(function (car) {
     if (car.hidden) return;
     var vk = car.vkUrl
-      ? '<a class="btn btn--outline btn--sm car-card__vk" href="' + car.vkUrl + '" target="_blank" rel="noopener">' +
-        (car.vkLabel || "Посмотреть в ВК") + '</a>'
+      ? '<a class="btn btn--outline btn--sm car-card__vk" href="' + escapeHtml(car.vkUrl) + '" target="_blank" rel="noopener">' +
+        escapeHtml(car.vkLabel || "Посмотреть в ВК") + '</a>'
       : "";
     html += '<article class="car-card reveal">'
       + '<div class="car-card__media">'
-      + '<img src="' + car.image + '" alt="' + car.alt + '" width="640" height="480">'
-      + '<span class="car-card__badge' + (badgeClass[car.badge] || "") + '">' + car.badge + '</span>'
+      + '<img src="' + escapeHtml(car.image) + '" alt="' + escapeHtml(car.alt || car.title) + '" width="640" height="480">'
+      + '<span class="car-card__badge' + (badgeClass[car.badge] || "") + '">' + escapeHtml(car.badge) + '</span>'
       + '</div>'
       + '<div class="car-card__body">'
-      + '<div class="car-card__head"><h3>' + car.title + '</h3>'
-      + '<span class="car-card__price">' + car.price + ' <small>' + (car.priceNote || "") + '</small></span></div>'
+      + '<div class="car-card__head"><h3>' + escapeHtml(car.title) + '</h3>'
+      + '<span class="car-card__price">' + escapeHtml(car.price) + ' <small>' + escapeHtml(car.priceNote || "") + '</small></span></div>'
       + '<ul class="car-card__specs" role="list">'
-      + car.specs.map(function (s) { return "<li>" + s + "</li>"; }).join("")
+      + car.specs.map(function (s) { return "<li>" + escapeHtml(s) + "</li>"; }).join("")
       + '</ul>'
-      + (car.note ? '<p class="car-card__note">' + car.note + '</p>' : "")
+      + (car.note ? '<p class="car-card__note">' + escapeHtml(car.note) + '</p>' : "")
       + vk
-      + '<a href="#lead" class="btn btn--outline car-card__cta" data-car="' + car.title + '">Узнать подробности</a>'
+      + '<a href="#lead" class="btn btn--outline car-card__cta" data-car="' + escapeHtml(car.title) + '">Узнать подробности</a>'
       + '</div></article>';
   });
 
@@ -283,6 +283,7 @@ form.addEventListener("submit", async (e) => {
     query: queryInput.value.trim() || "—",
     page: location.href,
     date: new Date().toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }),
+    hp: (document.getElementById("f-company") || {}).value || "" // honeypot: сервер проверит сам
   };
 
   setLoading(true);
