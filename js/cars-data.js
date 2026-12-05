@@ -28,7 +28,7 @@ window.PZ51_CARS = [
     "priceNote": "под ключ",
     "badge": "Привезён клиенту",
     "hidden": false,
-    "image": "images/bmw-elena.jpg",
+    "image": "images/bmw-elena.jpg?v=2",
     "alt": "BMW X1 2022 Елены — передан в Полярных Зорях",
     "specs": [
       "Пробег: 12 000 км — подтверждён одометром",
