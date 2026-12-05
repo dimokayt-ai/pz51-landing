@@ -98,7 +98,7 @@
       var badgeClass = { "В наличии в Китае": " green", "В пути": " blue" };
       var SITE = "https://dimokayt-ai.github.io/pz51-landing/";
 
-      fetch("js/cars-data.js").then(function (r) { return r.text(); }).then(function (text) {
+      fetch("js/cars-data.js?v=" + Date.now()).then(function (r) { return r.text(); }).then(function (text) {
         var start = text.indexOf("[");
         var end = text.lastIndexOf("]");
         var cars = JSON.parse(text.slice(start, end + 1));

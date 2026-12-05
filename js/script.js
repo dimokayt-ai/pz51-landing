@@ -71,6 +71,22 @@ function applyConfig() {
 }
 applyConfig();
 
+/* ---------- Данные машин и оформление: всегда свежие (no-store) ---------- */
+async function loadData() {
+  try {
+    const [carsRes, cfgRes] = await Promise.all([
+      fetch("js/cars-data.js", { cache: "no-store" }),
+      fetch("js/site-config.js", { cache: "no-store" })
+    ]);
+    const carsText = await carsRes.text();
+    const cfgText = await cfgRes.text();
+    window.PZ51_CARS = JSON.parse(carsText.slice(carsText.indexOf("["), carsText.lastIndexOf("]") + 1));
+    window.PZ51_CONFIG = JSON.parse(cfgText.slice(cfgText.indexOf("{"), cfgText.lastIndexOf("}") + 1));
+  } catch (e) {
+    console.warn("Данные не подгрузились — использую встроенные", e);
+  }
+}
+
 /* ---------- Карточки авто рендерятся из js/cars-data.js ---------- */
 function renderCars() {
   var list = document.getElementById("cars-list");
@@ -107,7 +123,10 @@ function renderCars() {
 
   list.innerHTML = html;
 }
-renderCars();
+loadData().then(function () {
+  renderCars();
+  applyConfig();
+});
 
 /* ---------- Мобильное меню ---------- */
 const burger = document.getElementById("burger");
@@ -127,11 +146,9 @@ document.querySelectorAll(".nav a").forEach((link) => {
 /* ---------- Появление блоков при скролле ----------
    Проверяем позиции вручную (scroll/load/resize) — работает
    гарантированно, даже если IntersectionObserver недоступен. */
-const revealEls = document.querySelectorAll(".reveal");
-
 function updateReveals() {
   const vh = window.innerHeight;
-  revealEls.forEach((el) => {
+  document.querySelectorAll(".reveal").forEach((el) => {
     if (el.classList.contains("is-visible")) return;
     const rect = el.getBoundingClientRect();
     if (rect.top < vh * 0.92 && rect.bottom > -40) el.classList.add("is-visible");
@@ -174,15 +191,15 @@ phoneInput.addEventListener("keydown", (e) => {
   }
 });
 
-/* ---------- Кнопки «Узнать подробности» подставляют авто в форму ---------- */
-document.querySelectorAll(".car-card__cta[data-car]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const queryField = document.getElementById("f-query");
-    const car = btn.dataset.car;
-    if (!queryField.value.includes(car)) {
-      queryField.value = `Интересует: ${car}${queryField.value ? ". " + queryField.value : ""}`;
-    }
-  });
+/* ---------- Кнопки «Узнать подробности» подставляют авто в форму (делегирование) ---------- */
+document.getElementById("cars-list").addEventListener("click", function (e) {
+  const btn = e.target.closest(".car-card__cta[data-car]");
+  if (!btn) return;
+  const queryField = document.getElementById("f-query");
+  const car = btn.dataset.car;
+  if (!queryField.value.includes(car)) {
+    queryField.value = `Интересует: ${car}${queryField.value ? ". " + queryField.value : ""}`;
+  }
 });
 
 /* ---------- Из мини-приложения/ссылки: ?car=... — предзаполняем форму ---------- */
